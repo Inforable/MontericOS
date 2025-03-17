@@ -1,3 +1,8 @@
 {
-    "debug.onTaskErrors": "debugAnyway",
+  "debug.onTaskErrors": "debugAnyway",
+  "files.associations": {
+    "*.ejs": "html",
+    "*.css": "tailwindcss",
+    "kernel-entrypoint.h": "c"
+  }
 }

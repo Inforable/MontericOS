@@ -27,15 +27,23 @@ extern struct GDTR _gdt_gdtr;
  */
 struct SegmentDescriptor {
     // First 32-bit
-    uint16_t segment_low;
-    uint16_t base_low;
+    uint16_t segment_low;           // Limit low 16-bit
+    uint16_t base_low;              // Base low 16-bit
 
     // Next 16-bit (Bit 32 to 47)
-    uint8_t base_mid;
-    uint8_t type_bit   : 4;
-    uint8_t non_system : 1;
-    // TODO : Continue SegmentDescriptor definition
+    uint8_t base_mid;               // Base middle 8-bit
+    uint8_t type_bit : 4;           // Jenis segmennya (Ada Code, Data, TSS, LDT)
+    uint8_t non_system : 1;         //  1 : segmen biasa (Code/Data), 0 : segmen sistem (TSS, LDT)
+    uint8_t dpl : 2;                // Descriptor Privilege Level (Ring 0-3)
+    uint8_t present : 1;            // Present bit (1 = active)
 
+    // Last 16-bit (Bit 48 to 63)
+    uint8_t limit_high : 4;         // Limit high 4-bit
+    uint8_t available : 1;          // Bisa dipakai OS
+    uint8_t long_mode : 1;          // Harus 0 karena 32-bit (Kalo 1 jadi 64-bit)
+    uint8_t default_operation : 1;  // Default operand size (0 = 16-bit, 1 = 32-bit)
+    uint8_t granularity : 1;        // Granularity (buat ngitung "Limit" dalam GDT)(0 = 1B-1MB, 1 = 4KB-4GB)
+    uint8_t base_high;              // Base high 8-bit
 } __attribute__((packed));
 
 /**

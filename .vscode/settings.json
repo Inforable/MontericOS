@@ -3,6 +3,7 @@
   "files.associations": {
     "*.ejs": "html",
     "*.css": "tailwindcss",
-    "kernel-entrypoint.h": "c"
+    "kernel-entrypoint.h": "c",
+    "framebuffer.h": "c"
   }
 }

@@ -24,6 +24,14 @@ extern struct GDTR _gdt_gdtr;
  * @param base_mid     8-bit middle-bit base address
  * @param type_bit     4-bit contain type flags
  * @param non_system   1-bit contain system
+ * @param dpl
+ * @param present
+ * @param segment_high
+ * @param avl
+ * @param long_mode
+ * @param default_operation d/b
+ * @param granularity
+ * @param base_high
  */
 struct SegmentDescriptor {
     // First 32-bit
@@ -38,8 +46,8 @@ struct SegmentDescriptor {
     uint8_t present : 1;            // Present bit (1 = active)
 
     // Last 16-bit (Bit 48 to 63)
-    uint8_t limit_high : 4;         // Limit high 4-bit
-    uint8_t available : 1;          // Bisa dipakai OS
+    uint8_t segment_high : 4;       // Limit high 4-bit
+    uint8_t avl : 1;                // Bisa dipakai OS
     uint8_t long_mode : 1;          // Harus 0 karena 32-bit (Kalo 1 jadi 64-bit)
     uint8_t default_operation : 1;  // Default operand size (0 = 16-bit, 1 = 32-bit)
     uint8_t granularity : 1;        // Granularity (buat ngitung "Limit" dalam GDT)(0 = 1B-1MB, 1 = 4KB-4GB)
@@ -66,5 +74,10 @@ struct GDTR {
     uint16_t                     size;
     struct GlobalDescriptorTable *address;
 } __attribute__((packed));
+
+/**
+ * Fill GDT Table with appropriate bits.
+ */
+void init_gdt();
 
 #endif

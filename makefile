@@ -22,7 +22,9 @@ run:
 all: build
 build: iso
 clean:
-	rm -rf *.o *.iso $(OUTPUT_FOLDER)/kernel
+	rm -rf *.o *.iso $(OUTPUT_FOLDER)/*.o
+	@rm -rf *.o *.iso $(OUTPUT_FOLDER)/*.iso
+	@rm -rf *.o *.iso $(OUTPUT_FOLDER)/kernel
 
 kernel:
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/kernel-entrypoint.s -o $(OUTPUT_FOLDER)/kernel-entrypoint.o

@@ -44,10 +44,9 @@ void get_keyboard_buffer(char *buf) {
 void keyboard_isr(void) {
     uint8_t scancode = in(KEYBOARD_DATA_PORT);
 
-    // Simple extended scancode handling
     if (keyboard_state.read_extended_mode) {
         keyboard_state.read_extended_mode = false;
-        // Optionally handle arrow keys, etc.
+        // Handle arrow keys, etc…
     } else if (scancode == EXTENDED_SCANCODE_BYTE) {
         keyboard_state.read_extended_mode = true;
     } else {

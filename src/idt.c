@@ -14,8 +14,8 @@ void set_interrupt_gate(uint8_t int_vector, void *handler_address, uint16_t gdt_
   uint32_t handler_addr = (uint32_t) handler_address; //di typecast dl
   struct IDTGate *gate = &interrupt_descriptor_table.table[int_vector];
 
-  gate->offset_low = handler_addr && 0xFFFF;
-  gate->offset_high = (handler_addr >> 16) && 0xFFFF;
+  gate->offset_low = handler_addr & 0xFFFF;
+  gate->offset_high = (handler_addr >> 16) & 0xFFFF;
 
   gate->segment = gdt_seg_selector;
 

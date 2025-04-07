@@ -5,13 +5,16 @@
 #include "header/kernel-entrypoint.h"
 #include "header/text/framebuffer.h"
 #include "header/driver/keyboard.h"
+#include "header/cpu/portio.h"
 
 #define FRAMEBUFFER_WIDTH 80
 
 extern void load_gdt(struct GDTR *gdtr);
 
+// ini kernel_setup keyboard testing
 void kernel_setup(void)
 {
+    init_gdt();
     load_gdt(&_gdt_gdtr);
     pic_remap();
     initialize_idt();

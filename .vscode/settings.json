@@ -4,6 +4,9 @@
     "*.ejs": "html",
     "*.css": "tailwindcss",
     "kernel-entrypoint.h": "c",
-    "framebuffer.h": "c"
+    "framebuffer.h": "c",
+    "stdint.h": "c",
+    "interrupt.h": "c",
+    "keyboard.h": "c"
   }
 }

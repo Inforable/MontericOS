@@ -6,38 +6,60 @@
 #include <stddef.h>
 #include "header/cpu/interrupt.h"
 
-#define EXT_SCANCODE_UP        0x48
-#define EXT_SCANCODE_DOWN      0x50
-#define EXT_SCANCODE_LEFT      0x4B
-#define EXT_SCANCODE_RIGHT     0x4D
+#define EXT_SCANCODE_UP 0x48
+#define EXT_SCANCODE_DOWN 0x50
+#define EXT_SCANCODE_LEFT 0x4B
+#define EXT_SCANCODE_RIGHT 0x4D
+#define SHIFT_LEFT_MAKE 0x2A
+#define SHIFT_LEFT_BREAK 0xAA
+#define SHIFT_RIGHT_MAKE 0x36
+#define SHIFT_RIGHT_BREAK 0xB6
 
-#define KEYBOARD_DATA_PORT     0x60
+#define KEYBOARD_DATA_PORT 0x60
 #define EXTENDED_SCANCODE_BYTE 0xE0
+
+// contoh extended keys:
+/**
+ * • 0xE0 0x48 – Up Arrow
+• 0xE0 0x50 – Down Arrow
+• 0xE0 0x4B – Left Arrow
+• 0xE0 0x4D – Right Arrow
+
+• 0xE0 0x47 – Home
+• 0xE0 0x49 – Page Up
+• 0xE0 0x4F – End
+• 0xE0 0x51 – Page Down
+
+• 0xE0 0x52 – Insert
+• 0xE0 0x53 – Delete
+
+• 0xE0 0x5B – Left Windows
+• 0xE0 0x5C – Right Windows
+• 0xE0 0x5D – Menu (Context)
+ */
 
 /**
  * keyboard_scancode_1_to_ascii_map[256], Convert scancode values that correspond to ASCII printables
  * How to use this array: ascii_char = k[scancode]
- * 
+ *
  * By default, QEMU using scancode set 1 (from empirical testing)
  */
 extern const char keyboard_scancode_1_to_ascii_map[256];
 
 /**
  * KeyboardDriverState - Contain all driver states
- * 
+ *
  * @param read_extended_mode Optional, can be used for signaling next read is extended scancode (ex. arrow keys)
  * @param keyboard_input_on  Indicate whether keyboard ISR is activated or not
  * @param keyboard_buffer    Storing keyboard input values in ASCII
  */
-struct KeyboardDriverState {
+struct KeyboardDriverState
+{
     bool read_extended_mode;
     bool keyboard_input_on;
+    bool shift_down;
     char keyboard_buffer;
 } __attribute((packed));
-
-
-
-
 
 /* -- Driver Interfaces -- */
 

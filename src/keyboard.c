@@ -4,7 +4,7 @@
 #include "header/text/framebuffer.h"
 
 // ALUR KERJA KEYBOARD DRIVER
-// 1. Keyboard ngirim sinyal ke hardware interrupt line (IRQ1) saat tombol ditekan/dilepas.
+// 1. Keyboard ngirim sinyal ke hardware interrupt line (IRQ1, Interrupt Request 1) saat tombol keyboard ditekan dan dilepas.
 // 2. PIC (Programmable Interrupt Controller) meneruskan sinyal ini sebagai interrupt no 0x21 ke CPU.
 // 3. Fungsi `main_interrupt_handler` dipanggil dengan frame.int_number == 0x21.
 // 4. Di dalam handler, jika int_number == 0x21, maka `keyboard_isr()` dipanggil.
@@ -14,6 +14,36 @@
 // 6. Kernel bisa ambil isi keyboard buffer lewat `get_keyboard_buffer()`.
 // 7. Keyboard buffer di-framebuffer_write deh.
 
+// map buat combo shift + key
+static const char keyboard_scancode_shift_map[256] = {
+    ['1'] = '!', ['2'] = '@', ['3'] = '#', ['4'] = '$', ['5'] = '%', ['6'] = '^', ['7'] = '&', ['8'] = '*', ['9'] = '(', ['0'] = ')', ['-'] = '_', ['='] = '+', ['['] = '{', [']'] = '}', ['\\'] = '|', [';'] = ':', ['\''] = '"', [','] = '<', ['.'] = '>', ['/'] = '?',
+    // letters
+    ['a'] = 'A',
+    ['b'] = 'B',
+    ['c'] = 'C',
+    ['d'] = 'D',
+    ['e'] = 'E',
+    ['f'] = 'F',
+    ['g'] = 'G',
+    ['h'] = 'H',
+    ['i'] = 'I',
+    ['j'] = 'J',
+    ['k'] = 'K',
+    ['l'] = 'L',
+    ['m'] = 'M',
+    ['n'] = 'N',
+    ['o'] = 'O',
+    ['p'] = 'P',
+    ['q'] = 'Q',
+    ['r'] = 'R',
+    ['s'] = 'S',
+    ['t'] = 'T',
+    ['u'] = 'U',
+    ['v'] = 'V',
+    ['w'] = 'W',
+    ['x'] = 'X',
+    ['y'] = 'Y',
+    ['z'] = 'Z'};
 
 // sorry kena auto-formatting jadi gini
 const char keyboard_scancode_1_to_ascii_map[256] = {
@@ -279,6 +309,7 @@ const char keyboard_scancode_1_to_ascii_map[256] = {
 static struct KeyboardDriverState keyboard_state = {
     .read_extended_mode = false,
     .keyboard_input_on = false,
+    .shift_down = false,
     .keyboard_buffer = 0};
 
 void keyboard_state_activate(void)
@@ -301,29 +332,53 @@ void keyboard_isr(void)
 {
     uint8_t scancode = in(KEYBOARD_DATA_PORT);
 
-    // Handle specific extended scancode-nya
+    // Shift make
+    if (scancode == SHIFT_LEFT_MAKE || scancode == SHIFT_RIGHT_MAKE)
+    {
+        keyboard_state.shift_down = true;
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
+    // Shift break
+    if (scancode == SHIFT_LEFT_BREAK || scancode == SHIFT_RIGHT_BREAK)
+    {
+        keyboard_state.shift_down = false;
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
+
+    // extended prefix?
+    if (scancode == EXTENDED_SCANCODE_BYTE)
+    {
+        keyboard_state.read_extended_mode = true;
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
     if (keyboard_state.read_extended_mode)
     {
         keyboard_state.read_extended_mode = false;
-        // TODO: Handle extended keys (arrow keys, dll)
-    }
-    // EXTENDED_SCANCODE_BYTE: tanda bahwa char merupakan extended char
-    else if (scancode == EXTENDED_SCANCODE_BYTE)
-    {
-        keyboard_state.read_extended_mode = true;
-    }
-    else
-    {
-        // (scancode & 0b10000000) bakal 0 kalo scancode berupa 'make'
-        bool is_break = (scancode & 0b10000000) != 0;
-        if (!is_break && keyboard_state.keyboard_input_on)
-        {
-            char ascii = keyboard_scancode_1_to_ascii_map[scancode];
-            keyboard_state.keyboard_buffer = ascii;
-        }
+        // handle arrow keys, etc.
+        pic_ack(IRQ_KEYBOARD);
+        return;
     }
 
-    // TODO: handle uppercase letter kah, maybe backspace?
+    // ignore break codes
+    bool is_break = (scancode & 0x80) != 0;
+    if (!is_break && keyboard_state.keyboard_input_on)
+    {
+        char base = keyboard_scancode_1_to_ascii_map[scancode];
+        if (keyboard_state.shift_down)
+        {
+            // use shifted map if available, else uppercase letter
+            char shifted = keyboard_scancode_shift_map[(uint8_t)base];
+            keyboard_state.keyboard_buffer =
+                shifted ? shifted : (base >= 'a' && base <= 'z' ? base - 'a' + 'A' : base);
+        }
+        else
+        {
+            keyboard_state.keyboard_buffer = base;
+        }
+    }
 
     pic_ack(IRQ_KEYBOARD);
 }

@@ -18,6 +18,9 @@
 #define KEYBOARD_DATA_PORT 0x60
 #define EXTENDED_SCANCODE_BYTE 0xE0
 
+#define FRAMEBUFFER_WIDTH 80
+#define FRAMEBUFFER_HEIGHT 25
+
 // contoh extended keys:
 /**
  * • 0xE0 0x48 – Up Arrow

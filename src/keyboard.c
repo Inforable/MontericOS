@@ -2,6 +2,7 @@
 #include "header/cpu/portio.h"
 #include "header/stdlib/string.h"
 #include "header/text/framebuffer.h"
+#include "header/text/console.h"
 
 // ALUR KERJA KEYBOARD DRIVER (GENERAL)
 // 1. Keyboard ngirim sinyal ke hardware interrupt line (IRQ1, Interrupt Request 1) saat tombol keyboard ditekan dan dilepas.
@@ -346,51 +347,98 @@ void get_keyboard_buffer(char *buf)
     keyboard_state.keyboard_buffer = 0;
 }
 
+static int kb_cursor_row = 0;
+static int kb_cursor_col = 0;
+
 void keyboard_isr(void)
 {
-    uint8_t scancode = in(KEYBOARD_DATA_PORT);
+    uint8_t sc = in(KEYBOARD_DATA_PORT);
 
-    // Shift make
-    if (scancode == SHIFT_LEFT_MAKE || scancode == SHIFT_RIGHT_MAKE)
+    // Shift key pressed
+    if (sc == SHIFT_LEFT_MAKE || sc == SHIFT_RIGHT_MAKE)
     {
         keyboard_state.shift_down = true;
         pic_ack(IRQ_KEYBOARD);
         return;
     }
-    // Shift break
-    if (scancode == SHIFT_LEFT_BREAK || scancode == SHIFT_RIGHT_BREAK)
+    // Shift key released
+    if (sc == SHIFT_LEFT_BREAK || sc == SHIFT_RIGHT_BREAK)
     {
         keyboard_state.shift_down = false;
         pic_ack(IRQ_KEYBOARD);
         return;
     }
 
-    // extended prefix?
-    if (scancode == EXTENDED_SCANCODE_BYTE)
+    // Extended prefix for arrow keys, etc.
+    if (sc == EXTENDED_SCANCODE_BYTE)
     {
         keyboard_state.read_extended_mode = true;
         pic_ack(IRQ_KEYBOARD);
         return;
     }
+
+    // Handle extended scancode (arrow keys)
     if (keyboard_state.read_extended_mode)
     {
+        kb_cursor_row = console_get_current_row();
+        kb_cursor_col = console_get_current_col();
+        
         keyboard_state.read_extended_mode = false;
-        // handle arrow keys, etc.
+        // ignore releases
+        if (sc & 0x80)
+        {
+            pic_ack(IRQ_KEYBOARD);
+            return;
+        }
+
+        switch (sc)
+        {
+        case EXT_SCANCODE_UP:
+            if (kb_cursor_row > 0)
+                --kb_cursor_row;
+            break;
+        case EXT_SCANCODE_DOWN:
+            if (kb_cursor_row < FRAMEBUFFER_HEIGHT - 1)
+            {
+                ++kb_cursor_row;
+                int next_len = console_get_line_length(kb_cursor_row);
+                if (kb_cursor_col > next_len)
+                    kb_cursor_col = next_len;
+            }
+            break;
+        case EXT_SCANCODE_LEFT:
+            if (kb_cursor_col > 0)
+                --kb_cursor_col;
+            break;
+        case EXT_SCANCODE_RIGHT:
+            if (kb_cursor_col < console_get_line_length(kb_cursor_row))
+                ++kb_cursor_col;
+            break;
+        }
+        // move the cursor
+        console_move_cursor(kb_cursor_row, kb_cursor_col);
+
+        kb_cursor_row = console_get_current_row();
+        kb_cursor_col = console_get_current_col();
+
         pic_ack(IRQ_KEYBOARD);
         return;
     }
 
-    // ignore break codes
-    bool is_break = (scancode & 0x80) != 0;
+    // Ignore break codes for normal keys
+    bool is_break = (sc & 0x80) != 0;
     if (!is_break && keyboard_state.keyboard_input_on)
     {
-        char base = keyboard_scancode_1_to_ascii_map[scancode];
+        char base = keyboard_scancode_1_to_ascii_map[sc];
         if (keyboard_state.shift_down)
         {
-            // use shifted map if available, else uppercase letter
             char shifted = keyboard_scancode_shift_map[(uint8_t)base];
-            keyboard_state.keyboard_buffer =
-                shifted ? shifted : (base >= 'a' && base <= 'z' ? base - 'a' + 'A' : base);
+            if (shifted)
+                keyboard_state.keyboard_buffer = shifted;
+            else if (base >= 'a' && base <= 'z')
+                keyboard_state.keyboard_buffer = base - 'a' + 'A';
+            else
+                keyboard_state.keyboard_buffer = base;
         }
         else
         {

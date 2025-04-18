@@ -8,10 +8,12 @@
 #include "header/cpu/portio.h"
 
 #define FRAMEBUFFER_WIDTH 80
+#define FRAMEBUFFER_HEIGHT 25
+
+static int line_len[FRAMEBUFFER_HEIGHT];
 
 extern void load_gdt(struct GDTR *gdtr);
 
-// ini kernel_setup keyboard testing
 void kernel_setup(void)
 {
     init_gdt();
@@ -19,47 +21,67 @@ void kernel_setup(void)
     pic_remap();
     initialize_idt();
     activate_keyboard_interrupt();
+
     framebuffer_clear();
     framebuffer_set_cursor(0, 0);
 
+    // Reset panjang tiap baris
+    for (int i = 0; i < FRAMEBUFFER_HEIGHT; i++)
+    {
+        line_len[i] = 0;
+    }
+
     int row = 0, col = 0;
     keyboard_state_activate();
+
     while (true)
     {
         char c;
         get_keyboard_buffer(&c);
-        if (c)
-        {
-            if (c == '\b') // Backspace
-            {
-                if (col > 0)
-                {
-                    --col;
-                }
-                else if (row > 0)
-                {
-                    --row;
-                    col = FRAMEBUFFER_WIDTH - 1;
-                }
-                framebuffer_write(row, col, ' ', 0xF, 0);
-            }
-            else if (c == '\n') // Newline (Enter)
-            {
-                ++row;
-                col = 0;
-            }
-            else // Karakter biasa
-            {
-                framebuffer_write(row, col, c, 0xF, 0);
-                if (++col >= FRAMEBUFFER_WIDTH)
-                {
-                    ++row;
-                    col = 0;
-                }
-            }
+        if (!c)
+            continue;
 
-            // Jika row melewati batas (misal 25), kamu bisa scroll layar di sini
-            framebuffer_set_cursor(row, col);
+        if (c == '\b')
+        {
+            // Backspace
+            if (col > 0)
+            {
+                --col;
+                --line_len[row];
+            }
+            else if (row > 0)
+            {
+                --row;
+                col = line_len[row];
+            }
+            framebuffer_write(row, col, ' ', 0xF, 0);
         }
+        else if (c == '\n')
+        {
+            // Newline: simpan panjang baris, pindah baris
+            line_len[row] = col;
+            col = 0;
+            if (++row >= FRAMEBUFFER_HEIGHT)
+            {
+                row = FRAMEBUFFER_HEIGHT - 1;
+            }
+        }
+        else
+        {
+            // Karakter biasa
+            framebuffer_write(row, col, c, 0xF, 0);
+            ++col;
+            line_len[row] = col;
+            if (col >= FRAMEBUFFER_WIDTH)
+            {
+                col = 0;
+                if (++row >= FRAMEBUFFER_HEIGHT)
+                {
+                    row = FRAMEBUFFER_HEIGHT - 1;
+                }
+            }
+        }
+
+        framebuffer_set_cursor(row, col);
     }
 }

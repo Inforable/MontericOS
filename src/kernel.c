@@ -30,16 +30,35 @@ void kernel_setup(void)
         get_keyboard_buffer(&c);
         if (c)
         {
-            framebuffer_write(row, col, c, 0xF, 0);
-            if (col >= FRAMEBUFFER_WIDTH)
+            if (c == '\b') // Backspace
+            {
+                if (col > 0)
+                {
+                    --col;
+                }
+                else if (row > 0)
+                {
+                    --row;
+                    col = FRAMEBUFFER_WIDTH - 1;
+                }
+                framebuffer_write(row, col, ' ', 0xF, 0);
+            }
+            else if (c == '\n') // Newline (Enter)
             {
                 ++row;
                 col = 0;
             }
-            else
+            else // Karakter biasa
             {
-                ++col;
+                framebuffer_write(row, col, c, 0xF, 0);
+                if (++col >= FRAMEBUFFER_WIDTH)
+                {
+                    ++row;
+                    col = 0;
+                }
             }
+
+            // Jika row melewati batas (misal 25), kamu bisa scroll layar di sini
             framebuffer_set_cursor(row, col);
         }
     }

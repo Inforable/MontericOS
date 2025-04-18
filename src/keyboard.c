@@ -3,7 +3,7 @@
 #include "header/stdlib/string.h"
 #include "header/text/framebuffer.h"
 
-// ALUR KERJA KEYBOARD DRIVER
+// ALUR KERJA KEYBOARD DRIVER (GENERAL)
 // 1. Keyboard ngirim sinyal ke hardware interrupt line (IRQ1, Interrupt Request 1) saat tombol keyboard ditekan dan dilepas.
 // 2. PIC (Programmable Interrupt Controller) meneruskan sinyal ini sebagai interrupt no 0x21 ke CPU.
 // 3. Fungsi `main_interrupt_handler` dipanggil dengan frame.int_number == 0x21.
@@ -13,6 +13,24 @@
 //    - Jika ditekan dan input diaktifkan, konversi scancode ke ASCII dan simpan di keyboard buffer.
 // 6. Kernel bisa ambil isi keyboard buffer lewat `get_keyboard_buffer()`.
 // 7. Keyboard buffer di-framebuffer_write deh.
+
+// ALUR KERJA SHIFT + KEY COMBO
+// 1. Saat tombol Shift ditekan (SHIFT_LEFT_MAKE/SHIFT_RIGHT_MAKE):
+//    - keyboard_isr() melihat scancode Shift make,
+//    - men-set keyboard_state.shift_down = true,
+//    - dan mengirim EOI ke PIC.
+// 2. Ketika tombol non-Shift ditekan (make code biasa):
+//    - keyboard_isr() baca scancode,
+//    - jika keyboard_state.shift_down == true, gunakan keyboard_scancode_shift_map
+//      untuk meremap ke symbol atau uppercase letter,
+//    - jika shift_down == false, gunakan keyboard_scancode_1_to_ascii_map biasa,
+//    - simpan hasil karakter ke keyboard_state.keyboard_buffer.
+// 3. Saat tombol Shift dilepas (SHIFT_LEFT_BREAK/SHIFT_RIGHT_BREAK):
+//    - keyboard_isr() melihat scancode Shift break,
+//    - men-set keyboard_state.shift_down = false,
+//    - dan mengirim EOI ke PIC.
+// 4. get_keyboard_buffer() kemudian mengambil karakter yang tersimpan,
+//    membersihkan buffer, agar siap menerima input berikutnya.
 
 // map buat combo shift + key
 static const char keyboard_scancode_shift_map[256] = {

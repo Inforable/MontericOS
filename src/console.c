@@ -6,6 +6,7 @@
 
 static int line_len[MAX_ROWS];
 static int cur_row, cur_col;
+static int max_written_row = 0; // new: tracks the bottommost written row
 
 static void scroll_up(void)
 {
@@ -31,12 +32,10 @@ void console_set_cursor(uint8_t row, uint8_t col)
 
 void console_move_cursor(int row, int col)
 {
-    // Clamp row and col to valid ranges.
     if (row < 0)
         row = 0;
     if (row >= MAX_ROWS)
         row = MAX_ROWS - 1;
-    // Prevent moving beyond the printed characters in the line.
     if (col < 0)
         col = 0;
     if (col > line_len[row])
@@ -50,6 +49,7 @@ void console_init(void)
 {
     framebuffer_clear();
     cur_row = cur_col = 0;
+    max_written_row = 0;
     for (int i = 0; i < MAX_ROWS; i++)
         line_len[i] = 0;
     console_set_cursor(0, 0);
@@ -68,6 +68,11 @@ void console_putc(char c)
         {
             --cur_row;
             cur_col = line_len[cur_row];
+            // Update max_written_row if the current row becomes empty
+            if (cur_row < max_written_row)
+            {
+                max_written_row = cur_row;
+            }
         }
         framebuffer_write(cur_row, cur_col, ' ', 0xF, 0);
     }
@@ -80,6 +85,9 @@ void console_putc(char c)
             scroll_up();
             cur_row = MAX_ROWS - 1;
         }
+        // Update maximum written row
+        if (cur_row > max_written_row)
+            max_written_row = cur_row;
     }
     else
     {
@@ -94,9 +102,14 @@ void console_putc(char c)
                 scroll_up();
                 cur_row = MAX_ROWS - 1;
             }
+            if (cur_row > max_written_row)
+                max_written_row = cur_row;
+        }
+        else if (cur_row > max_written_row)
+        {
+            max_written_row = cur_row;
         }
     }
-    // Update the cursor to the new position.
     console_set_cursor(cur_row, cur_col);
 }
 
@@ -115,4 +128,9 @@ int console_get_current_row(void)
 int console_get_current_col(void)
 {
     return cur_col;
+}
+
+int console_get_max_written_row(void)
+{
+    return max_written_row;
 }

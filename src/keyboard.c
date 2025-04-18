@@ -382,7 +382,7 @@ void keyboard_isr(void)
     {
         kb_cursor_row = console_get_current_row();
         kb_cursor_col = console_get_current_col();
-        
+
         keyboard_state.read_extended_mode = false;
         // ignore releases
         if (sc & 0x80)
@@ -398,7 +398,7 @@ void keyboard_isr(void)
                 --kb_cursor_row;
             break;
         case EXT_SCANCODE_DOWN:
-            if (kb_cursor_row < FRAMEBUFFER_HEIGHT - 1)
+            if (kb_cursor_row < console_get_max_written_row())
             {
                 ++kb_cursor_row;
                 int next_len = console_get_line_length(kb_cursor_row);

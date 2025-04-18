@@ -24,4 +24,6 @@ int console_get_current_row(void);
 /** get the current cursor column */
 int console_get_current_col(void);
 
+int console_get_max_written_row(void);
+
 #endif

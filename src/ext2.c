@@ -39,7 +39,7 @@ void create_ext2(void) {
     write_block(&buf, 1, 1);
 
     // init root inode
-    uin32_t root_inode = allocate_node();
+    uint32_t root_inode = allocate_node();
     struct EXT2Inode root;
     memset(&root, 0, sizeof(struct EXT2Inode));
     root.i_mode = EXT2_S_IFDIR;
@@ -61,4 +61,61 @@ void initialize_filesystem_ext2(void) {
         read_block(&buf, 1, 1);
         memcpy(&superblock, buf.buf, sizeof(struct EXT2Superblock));
     }
+}
+
+int8_t read(struct EXT2DriverRequest request) {
+    struct EXT2Inode parent;
+    read_inode(&parent, request.parent_inode);
+
+    struct BlockBuffer buf;
+    for (uint32_t i = 0; i < parent.i_blocks; i++) {
+        read_block(&buf, parent.i_block[i], 1);
+        uint32_t offset = 0;
+        while (offset < BLOCK_SIZE) {
+            struct EXT2DirectoryEntry *entry = get_directory_entry(buf.buf, offset);
+            char *entry_name = get_entry_name(entry);
+            if (entry->inode != 0 && strncmp(entry_name, request.name, request.name_len) == 0) {
+                struct EXT2Inode file;
+                read_inode(&file, entry->inode);
+                if ((file.i_mode & EXT2_S_IFDIR) != 0) {
+                    return 1; // not a file
+                } 
+                if (request.buffer_size < file.i_size) {
+                    return -1; // not enough buffer
+                }
+                for (uint32_t j = 0; j < file.i_blocks; j++)
+                    read_blocks((struct BlockBuffer *)((uint8_t *)request.buf + j * BLOCK_SIZE), file.i_block[j], 1);
+                return 0;
+            }
+            offset += entry->rec_len;
+        }
+    }
+    return 2; // not found
+}
+
+int8_t read_directory(struct EXT2DriverRequest *request) {
+    struct EXT2Inode parent;
+    read_inode(&parent, request->parent_inode);
+
+    struct BlockBuffer buf;
+    for (uint32_t i = 0; i < parent.i_blocks; i++) {
+        read_block(&buf, parent.i_block[i], 1);
+        uint32_t offset = 0;
+        while (offset < BLOCK_SIZE) {
+            struct EXT2DirectoryEntry *entry = get_directory_entry(buf.buf, offset);
+            char *entry_name = get_entry_name(entry);
+            if (entry->inode != 0 && strncmp(entry_name, request->name, request->name_len) == 0) {
+                struct EXT2Inode dir;
+                read_inode(&dir, entry->inode);
+                if ((dir.i_mode & EXT2_S_IFDIR) == 0) {
+                    return 1; // not a directory
+                }
+                for (uint32_t j = 0; j < dir.i_blocks; j++)
+                    read_blocks((struct BlockBuffer *)((uint8_t *)request->buf + j * BLOCK_SIZE), dir.i_block[j], 1);
+                return 0;
+            }
+            offset += entry->rec_len;
+        }
+    }
+    return 2; // not found
 }

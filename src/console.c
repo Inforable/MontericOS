@@ -86,7 +86,7 @@ void console_putc(char c)
     {
         if (cur_col > 0)
         {
-            // Shift left characters after cursor position
+            // Shift left characters after the cursor.
             for (int i = cur_col; i < line_len[cur_row]; i++)
             {
                 console_buffer[cur_row][i - 1] = console_buffer[cur_row][i];
@@ -95,36 +95,89 @@ void console_putc(char c)
             line_len[cur_row]--;
             console_buffer[cur_row][line_len[cur_row]] = ' ';
             console_refresh_row(cur_row);
+            // If this removal empties the bottom row, update max_written_row.
+            if (cur_row == max_written_row && line_len[cur_row] == 0 && cur_row > 0)
+                max_written_row = cur_row - 1;
         }
         else if (cur_row > 0)
         {
+            // When at the start of a row, remove the newline by moving to the previous row.
             cur_row--;
             cur_col = line_len[cur_row];
-            // Optionally update max_written_row if necessary.
+            // If the row we just left was at the bottom and is now empty, update max_written_row.
+            if (cur_row == max_written_row && line_len[cur_row + 1] == 0)
+                max_written_row = cur_row;
+            console_set_cursor(cur_row, cur_col);
         }
     }
     else if (c == '\n')
     {
-        // Newline: end current row and move to beginning of next row.
-        line_len[cur_row] = cur_col;
+        if (cur_col < line_len[cur_row])
+        {
+            // There is text after the cursor: extract the tail.
+            int partial_len = line_len[cur_row] - cur_col;
+            char partial[MAX_COLS];
+            memcpy(partial, &console_buffer[cur_row][cur_col], partial_len);
+
+            // Truncate the current row at the cursor.
+            line_len[cur_row] = cur_col;
+            for (int i = cur_col; i < MAX_COLS; i++)
+                console_buffer[cur_row][i] = ' ';
+            console_refresh_row(cur_row);
+
+            // Cascade: shift rows downward starting at the bottommost written row.
+            if (max_written_row < MAX_ROWS - 1)
+            {
+                // We have room; shift rows from max_written_row down to cur_row+1.
+                for (int r = max_written_row; r >= cur_row + 1; r--)
+                {
+                    memcpy(console_buffer[r + 1], console_buffer[r], MAX_COLS);
+                    line_len[r + 1] = line_len[r];
+                    console_refresh_row(r + 1);
+                }
+                max_written_row++;
+            }
+            else
+            {
+                // At bottom: shift rows downward (discard last row).
+                for (int r = max_written_row - 1; r >= cur_row + 1; r--)
+                {
+                    memcpy(console_buffer[r + 1], console_buffer[r], MAX_COLS);
+                    line_len[r + 1] = line_len[r];
+                    console_refresh_row(r + 1);
+                }
+                // Clear the last row.
+                for (int i = 0; i < MAX_COLS; i++)
+                    console_buffer[MAX_ROWS - 1][i] = ' ';
+                line_len[MAX_ROWS - 1] = 0;
+                console_refresh_row(MAX_ROWS - 1);
+                // max_written_row remains MAX_ROWS - 1.
+            }
+            // Insert the tail into row cur_row+1.
+            memcpy(console_buffer[cur_row + 1], partial, partial_len);
+            line_len[cur_row + 1] = partial_len;
+            console_refresh_row(cur_row + 1);
+        }
+        // Advance to new row.
+        cur_row++;
         cur_col = 0;
-        if (++cur_row >= MAX_ROWS)
+        if (cur_row >= MAX_ROWS)
         {
             scroll_up();
             cur_row = MAX_ROWS - 1;
         }
         if (cur_row > max_written_row)
             max_written_row = cur_row;
+        console_set_cursor(cur_row, cur_col);
     }
     else
     {
-        // Insertion mode: if cursor is not at the end, shift right.
+        // Insertion mode: if not appending, shift right.
         if (cur_col < line_len[cur_row])
         {
-            // Shift right characters from cur_col to end.
-            // If row is full, take the rightmost character and wrap to next row.
             if (line_len[cur_row] < MAX_COLS)
             {
+                // Shift characters to the right starting at cur_col.
                 for (int i = line_len[cur_row]; i >= cur_col; i--)
                 {
                     console_buffer[cur_row][i + 1] = console_buffer[cur_row][i];
@@ -133,32 +186,7 @@ void console_putc(char c)
             }
             else
             {
-                // When the current row is full, push the last character to next row.
-                char overflow = console_buffer[cur_row][MAX_COLS - 1];
-                for (int i = MAX_COLS - 1; i > cur_col; i--)
-                {
-                    console_buffer[cur_row][i] = console_buffer[cur_row][i - 1];
-                }
-                console_buffer[cur_row][cur_col] = c;
-                console_refresh_row(cur_row);
-                // Now, insert the overflow character at beginning of next row.
-                cur_row++;
-                cur_col = 0;
-                if (cur_row >= MAX_ROWS)
-                {
-                    scroll_up();
-                    cur_row = MAX_ROWS - 1;
-                }
-                // Shift next row to right to make space.
-                for (int i = line_len[cur_row]; i >= 0; i--)
-                {
-                    if (i < MAX_COLS)
-                        console_buffer[cur_row][i + 1] = console_buffer[cur_row][i];
-                }
-                console_buffer[cur_row][0] = overflow;
-                line_len[cur_row]++;
-                console_refresh_row(cur_row);
-                goto update_cursor;
+                // For a full row, you could implement row wrapping here.
             }
             console_buffer[cur_row][cur_col] = c;
         }
@@ -172,7 +200,7 @@ void console_putc(char c)
             }
             else
             {
-                // If current row is filled, wrap to next row.
+                // Wrap to the next row.
                 cur_row++;
                 cur_col = 0;
                 if (cur_row >= MAX_ROWS)
@@ -188,10 +216,8 @@ void console_putc(char c)
         cur_col++;
     }
 
-update_cursor:
     if (cur_col >= MAX_COLS)
     {
-        // Wrap to next row.
         cur_row++;
         cur_col = 0;
         if (cur_row >= MAX_ROWS)

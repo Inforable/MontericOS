@@ -79,17 +79,45 @@ extern void load_gdt(struct GDTR *gdtr);
 // }
 
 // ini kernel_setup ext2 testing
-void kernel_setup(void) {
-    initialize_filesystem_ext2();
+// void kernel_setup(void) {
+//     initialize_filesystem_ext2();
 
-    framebuffer_clear();
-    framebuffer_write(0, 0, 'S', 0xF, 0);
+//     framebuffer_clear();
+//     framebuffer_write(0, 0, 'S', 0xF, 0);
     
-    const struct EXT2Superblock *sb = get_superblock();
-    if (sb->s_magic == EXT2_SUPER_MAGIC) {
-        framebuffer_write(0, 1, 'O', 0xA, 0); // OK
+//     const struct EXT2Superblock *sb = get_superblock();
+//     if (sb->s_magic == EXT2_SUPER_MAGIC) {
+//         framebuffer_write(0, 1, 'O', 0xA, 0); // OK
+//     } else {
+//         framebuffer_write(0, 1, 'X', 0x4, 0); // Gagal
+//     }
+
+//     while (true);
+// }
+
+
+// ini kernel_setup ext2 read testing
+void kernel_setup(void) {
+    initialize_filesystem_ext2(); // inisialisasi EXT2
+
+    struct EXT2DriverRequest req = {
+        .buf = (uint8_t*) 0x20000, // sembarang lokasi buffer (di RAM)
+        .name = "a",               // nama file yang mau dibaca
+        .name_len = 1,
+        .parent_inode = 1,         // root folder
+        .buffer_size = 512,
+        .is_directory = false
+    };
+
+    int8_t ret = read(req);
+    framebuffer_clear();
+    if (ret == 0) {
+        framebuffer_write(0, 0, 'O', 0xF, 0); // Output O jika berhasil
+        framebuffer_write(0, 1, 'K', 0xF, 0);
     } else {
-        framebuffer_write(0, 1, 'X', 0x4, 0); // Gagal
+        framebuffer_write(0, 0, 'E', 0x4, 0); // Output E jika gagal
+        framebuffer_write(0, 1, 'R', 0x4, 0);
+        framebuffer_write(0, 2, 'R', 0x4, 0);
     }
 
     while (true);

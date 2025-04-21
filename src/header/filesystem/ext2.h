@@ -407,4 +407,11 @@ void sync_node(struct EXT2Inode *node, uint32_t inode);
  */
 const struct EXT2Superblock *get_superblock();
 
+/**
+ * @brief Read an inode from disk to memory
+ * @param node pointer to EXT2Inode to be filled
+ * @param inode index (starting from 1)
+ */
+void read_inode(struct EXT2Inode *node, uint32_t inode);
+
 #endif // _EXT2_H

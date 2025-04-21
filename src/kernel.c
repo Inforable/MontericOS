@@ -96,26 +96,64 @@ extern void load_gdt(struct GDTR *gdtr);
 // }
 
 
-// ini kernel_setup ext2 read testing
+// ini kernel_setup ext2 read testing and write testing
 void kernel_setup(void) {
-    initialize_filesystem_ext2(); // inisialisasi EXT2
+    // Initialize GDT, IDT, Interrupts, Framebuffer
+    init_gdt();
+    load_gdt(&_gdt_gdtr);
+    pic_remap();
+    initialize_idt();
+    activate_keyboard_interrupt();
+    framebuffer_clear();
+    framebuffer_set_cursor(0, 0);
 
-    struct EXT2DriverRequest req = {
-        .buf = (uint8_t*) 0x20000, // sembarang lokasi buffer (di RAM)
-        .name = "a",               // nama file yang mau dibaca
+    // EXT2 Initialization (format if needed)
+    initialize_filesystem_ext2();
+
+    // Prepare file to write
+    char *text = "Halo Dunia!";
+    struct EXT2DriverRequest write_req = {
+        .buf = text,
+        .name = "a",          // file name = "a"
         .name_len = 1,
-        .parent_inode = 1,         // root folder
+        .parent_inode = 1,    // root directory
+        .buffer_size = 11,
+        .is_directory = false
+    };
+
+    framebuffer_write(3, 0, 'S', 0xF, 0); // S = Start
+    int8_t res_write = write(&write_req);
+
+    // Prepare to read file back
+    uint8_t read_buffer[512] = {0};
+    struct EXT2DriverRequest read_req = {
+        .buf = read_buffer,
+        .name = "a",
+        .name_len = 1,
+        .parent_inode = 1,
         .buffer_size = 512,
         .is_directory = false
     };
 
-    int8_t ret = read(req);
-    framebuffer_clear();
-    if (ret == 0) {
-        framebuffer_write(0, 0, 'O', 0xF, 0); // Output O jika berhasil
-        framebuffer_write(0, 1, 'K', 0xF, 0);
+    int8_t res_read = read(read_req);
+
+    // framebuffer_write(3, 0, 'W', 0xF, 0);
+    // framebuffer_write(3, 1, '0' + res_write, 0xF, 0);
+    // framebuffer_write(3, 3, 'R', 0xF, 0);
+    // framebuffer_write(3, 4, '0' + res_read, 0xF, 0);
+    // framebuffer_write(4, 0, read_buffer[0], 0xF, 0); // Lihat hasil isi file
+
+    // Output debug info
+    framebuffer_write(1, 0, 'W', 0xF, 0); framebuffer_write(1, 1, '0' + res_write, 0xF, 0);
+    framebuffer_write(1, 3, 'R', 0xF, 0); framebuffer_write(1, 4, '0' + res_read, 0xF, 0);
+    framebuffer_write(2, 0, read_buffer[0], 0xF, 0);  // should show 'H'
+
+    // Check result
+    if (res_write == 0 && res_read == 0 && memcmp(read_buffer, text, 11) == 0) {
+        framebuffer_write(0, 0, 'O', 0xA, 0);
+        framebuffer_write(0, 1, 'K', 0xA, 0);
     } else {
-        framebuffer_write(0, 0, 'E', 0x4, 0); // Output E jika gagal
+        framebuffer_write(0, 0, 'E', 0x4, 0);
         framebuffer_write(0, 1, 'R', 0x4, 0);
         framebuffer_write(0, 2, 'R', 0x4, 0);
     }

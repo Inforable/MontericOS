@@ -5,6 +5,9 @@
     "*.css": "tailwindcss",
     "kernel-entrypoint.h": "c",
     "framebuffer.h": "c",
-    "stdint.h": "c"
+    "stdint.h": "c",
+    "interrupt.h": "c",
+    "keyboard.h": "c",
+    "portio.h": "c"
   }
 }

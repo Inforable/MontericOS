@@ -97,8 +97,72 @@ extern void load_gdt(struct GDTR *gdtr);
 
 
 // ini kernel_setup ext2 read testing and write testing
+// void kernel_setup(void) {
+//     // Initialize GDT, IDT, Interrupts, Framebuffer
+//     init_gdt();
+//     load_gdt(&_gdt_gdtr);
+//     pic_remap();
+//     initialize_idt();
+//     activate_keyboard_interrupt();
+//     framebuffer_clear();
+//     framebuffer_set_cursor(0, 0);
+
+//     // EXT2 Initialization (format if needed)
+//     initialize_filesystem_ext2();
+
+//     // Prepare file to write
+//     char *text = "Halo Dunia!";
+//     struct EXT2DriverRequest write_req = {
+//         .buf = text,
+//         .name = "a",          // file name = "a"
+//         .name_len = 1,
+//         .parent_inode = 1,    // root directory
+//         .buffer_size = 11,
+//         .is_directory = false
+//     };
+
+//     framebuffer_write(3, 0, 'S', 0xF, 0); // S = Start
+//     int8_t res_write = write(&write_req);
+
+//     // Prepare to read file back
+//     uint8_t read_buffer[512] = {0};
+//     struct EXT2DriverRequest read_req = {
+//         .buf = read_buffer,
+//         .name = "a",
+//         .name_len = 1,
+//         .parent_inode = 1,
+//         .buffer_size = 512,
+//         .is_directory = false
+//     };
+
+//     int8_t res_read = read(read_req);
+
+//     // framebuffer_write(3, 0, 'W', 0xF, 0);
+//     // framebuffer_write(3, 1, '0' + res_write, 0xF, 0);
+//     // framebuffer_write(3, 3, 'R', 0xF, 0);
+//     // framebuffer_write(3, 4, '0' + res_read, 0xF, 0);
+//     // framebuffer_write(4, 0, read_buffer[0], 0xF, 0); // Lihat hasil isi file
+
+//     // Output debug info
+//     framebuffer_write(1, 0, 'W', 0xF, 0); framebuffer_write(1, 1, '0' + res_write, 0xF, 0);
+//     framebuffer_write(1, 3, 'R', 0xF, 0); framebuffer_write(1, 4, '0' + res_read, 0xF, 0);
+//     framebuffer_write(2, 0, read_buffer[0], 0xF, 0);  // should show 'H'
+
+//     // Check result
+//     if (res_write == 0 && res_read == 0 && memcmp(read_buffer, text, 11) == 0) {
+//         framebuffer_write(0, 0, 'O', 0xA, 0);
+//         framebuffer_write(0, 1, 'K', 0xA, 0);
+//     } else {
+//         framebuffer_write(0, 0, 'E', 0x4, 0);
+//         framebuffer_write(0, 1, 'R', 0x4, 0);
+//         framebuffer_write(0, 2, 'R', 0x4, 0);
+//     }
+
+//     while (true);
+// }
+
+// ini kernel_setup ext2 delete, read testing and write testing for file
 void kernel_setup(void) {
-    // Initialize GDT, IDT, Interrupts, Framebuffer
     init_gdt();
     load_gdt(&_gdt_gdtr);
     pic_remap();
@@ -107,27 +171,24 @@ void kernel_setup(void) {
     framebuffer_clear();
     framebuffer_set_cursor(0, 0);
 
-    // EXT2 Initialization (format if needed)
+    // Initialize EXT2 filesystem
     initialize_filesystem_ext2();
 
-    // Prepare file to write
     char *text = "Halo Dunia!";
-    struct EXT2DriverRequest write_req = {
+    struct EXT2DriverRequest req_write = {
         .buf = text,
-        .name = "a",          // file name = "a"
+        .name = "a",
         .name_len = 1,
-        .parent_inode = 1,    // root directory
+        .parent_inode = 1,
         .buffer_size = 11,
         .is_directory = false
     };
 
-    framebuffer_write(3, 0, 'S', 0xF, 0); // S = Start
-    int8_t res_write = write(&write_req);
+    int8_t res_write = write(&req_write);
 
-    // Prepare to read file back
-    uint8_t read_buffer[512] = {0};
-    struct EXT2DriverRequest read_req = {
-        .buf = read_buffer,
+    uint8_t read_buf1[512] = {0};
+    struct EXT2DriverRequest req_read1 = {
+        .buf = read_buf1,
         .name = "a",
         .name_len = 1,
         .parent_inode = 1,
@@ -135,21 +196,39 @@ void kernel_setup(void) {
         .is_directory = false
     };
 
-    int8_t res_read = read(read_req);
+    int8_t res_read1 = read(req_read1);
 
-    // framebuffer_write(3, 0, 'W', 0xF, 0);
-    // framebuffer_write(3, 1, '0' + res_write, 0xF, 0);
-    // framebuffer_write(3, 3, 'R', 0xF, 0);
-    // framebuffer_write(3, 4, '0' + res_read, 0xF, 0);
-    // framebuffer_write(4, 0, read_buffer[0], 0xF, 0); // Lihat hasil isi file
+    struct EXT2DriverRequest req_delete = {
+        .name = "a",
+        .name_len = 1,
+        .parent_inode = 1,
+        .is_directory = false
+    };
 
-    // Output debug info
+    int8_t res_delete = delete(req_delete);
+
+    uint8_t read_buf2[512] = {0};
+    struct EXT2DriverRequest req_read2 = {
+        .buf = read_buf2,
+        .name = "a",
+        .name_len = 1,
+        .parent_inode = 1,
+        .buffer_size = 512,
+        .is_directory = false
+    };
+
+    int8_t res_read2 = read(req_read2);
+
+    // Output status
     framebuffer_write(1, 0, 'W', 0xF, 0); framebuffer_write(1, 1, '0' + res_write, 0xF, 0);
-    framebuffer_write(1, 3, 'R', 0xF, 0); framebuffer_write(1, 4, '0' + res_read, 0xF, 0);
-    framebuffer_write(2, 0, read_buffer[0], 0xF, 0);  // should show 'H'
+    framebuffer_write(1, 3, 'R', 0xF, 0); framebuffer_write(1, 4, '0' + res_read1, 0xF, 0);
+    framebuffer_write(1, 6, 'D', 0xF, 0); framebuffer_write(1, 7, '0' + res_delete, 0xF, 0);
+    framebuffer_write(1, 9, 'R', 0xF, 0); framebuffer_write(1, 10, '0' + res_read2, 0xF, 0);
 
-    // Check result
-    if (res_write == 0 && res_read == 0 && memcmp(read_buffer, text, 11) == 0) {
+    // Expected: read1 succeed and match, delete succeed, read2 fail
+    if (res_write == 0 && res_read1 == 0 &&
+        memcmp(read_buf1, text, 11) == 0 &&
+        res_delete == 0 && res_read2 == 2) {
         framebuffer_write(0, 0, 'O', 0xA, 0);
         framebuffer_write(0, 1, 'K', 0xA, 0);
     } else {

@@ -150,6 +150,23 @@ void sync_node(struct EXT2Inode *node, uint32_t inode) {
     write_blocks(&buf, block_id, 1);
 }
 
+void deallocate_blocks(void *loc, uint32_t blocks) {
+    struct BlockBuffer bitmap;
+    read_blocks(&bitmap, 3, 1); // assume bitmap is at block 3
+
+    uint32_t *locations = (uint32_t *)loc;
+    for (uint32_t i = 0; i < blocks; i++) {
+        uint32_t block_id = locations[i];
+        if (block_id >= 4) { // block 0-3 reserved
+            uint32_t byte = (block_id - 4) / 8;
+            uint8_t bit = (block_id - 4) % 8;
+            bitmap.buf[byte] &= ~(1 << bit); // mark as free
+        }
+    }
+
+    write_blocks(&bitmap, 3, 1);
+}
+
 // Internal helper to find entry by name in a given directory inode
 static struct EXT2DirectoryEntry *find_entry(uint32_t parent_inode, const char *name, uint8_t name_len) {
     struct EXT2Inode node;
@@ -295,4 +312,68 @@ int8_t write(struct EXT2DriverRequest *request) {
     write_blocks(&dir_buf, parent_inode.i_block[0], 1);
 
     return 0;
+}
+
+// Delete a file or empty folder from the file system
+int8_t delete(struct EXT2DriverRequest request) {
+    // Step 1: Load parent inode
+    struct EXT2Inode parent_inode;
+    read_inode(&parent_inode, request.parent_inode);
+
+    // Ensure parent is a directory
+    if ((parent_inode.i_mode & EXT2_S_IFDIR) == 0) return -1;
+
+    // Step 2: Load parent directory entries
+    struct BlockBuffer dir_buf;
+    read_blocks(&dir_buf, parent_inode.i_block[0], 1);
+
+    // Step 3: Find the entry in the directory
+    uint32_t offset = 0;
+    struct EXT2DirectoryEntry *prev = NULL;
+    struct EXT2DirectoryEntry *target = NULL;
+
+    while (offset < BLOCK_SIZE) {
+        struct EXT2DirectoryEntry *entry = get_directory_entry(dir_buf.buf, offset);
+        char *entry_name = get_entry_name(entry);
+
+        if (entry->inode != 0 && entry->name_len == request.name_len &&
+            memcmp(entry_name, request.name, request.name_len) == 0) {
+            target = entry;
+            break;
+        }
+
+        prev = entry;
+        offset += entry->rec_len;
+    }
+
+    if (target == NULL) return 1; // Entry not found
+
+    // Step 4: Read the inode to determine file type
+    struct EXT2Inode node;
+    read_inode(&node, target->inode);
+
+    // Step 5: If folder, ensure it's empty
+    if ((node.i_mode & EXT2_S_IFDIR) != 0) {
+        struct BlockBuffer buf;
+        read_blocks(&buf, node.i_block[0], 1);
+        struct EXT2DirectoryEntry *first = get_directory_entry(buf.buf, 0);
+        struct EXT2DirectoryEntry *second = get_directory_entry(buf.buf, first->rec_len);
+        if (second->rec_len + first->rec_len < BLOCK_SIZE) return 2; // Directory is not empty
+    }
+
+    // Step 6: Deallocate blocks
+    deallocate_blocks(node.i_block, node.i_blocks);
+
+    // Step 7: Remove the entry from directory
+    if (prev != NULL) {
+        prev->rec_len += target->rec_len; // Merge space
+    } else {
+        target->inode = 0;
+        target->file_type = 0;
+    }
+
+    // Step 8: Write updated directory table
+    write_blocks(&dir_buf, parent_inode.i_block[0], 1);
+
+    return 0; // Success
 }

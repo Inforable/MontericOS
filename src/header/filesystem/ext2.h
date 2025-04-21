@@ -1,11 +1,11 @@
 #ifndef _EXT2_H
 #define _EXT2_H
 
-#include "disk.h"
+#include "../driver/disk.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-// #include "../stdlib/stdtype.h"
+#include "../stdlib/string.h"
 
 
 /* -- IF2130 File System constants -- */
@@ -350,6 +350,12 @@ int8_t delete(struct EXT2DriverRequest request);
 uint32_t allocate_node(void); 
 
 /**
+ * @brief Allocate a free block from the disk
+ * @return ID block (LBA) yang berhasil dialokasikan
+ */
+uint32_t allocate_block(void);
+
+/**
  * @brief deallocate node from the disk, will also deallocate its used blocks
  * also all of the blocks of indirect blocks if necessary
  * @param inode that needs to be deallocated
@@ -394,4 +400,11 @@ void allocate_node_blocks(void *ptr, struct EXT2Inode *node, uint32_t prefered_b
  */
 void sync_node(struct EXT2Inode *node, uint32_t inode);
 
-#endif
+/* ============================ OTHER FUNCTION ========================*/
+/**
+ * @brief Get pointer to the cached superblock stored in memory (RAM)
+ * @return const pointer to EXT2Superblock structure
+ */
+const struct EXT2Superblock *get_superblock();
+
+#endif // _EXT2_H

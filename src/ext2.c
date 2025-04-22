@@ -377,3 +377,70 @@ int8_t delete(struct EXT2DriverRequest request) {
 
     return 0; // Success
 }
+
+// Allocate multiple blocks including indirect block support
+void allocate_node_blocks(void *ptr, struct EXT2Inode *node, uint32_t prefered_bgd) {
+    (void) prefered_bgd; // Unused for now
+    uint8_t *data = (uint8_t *) ptr;
+    uint32_t blocks_needed = node->i_blocks;
+
+    // Direct blocks (0–11)
+    for (uint32_t i = 0; i < blocks_needed && i < 12; i++) {
+        uint32_t block_id = allocate_block();
+        node->i_block[i] = block_id;
+        write_blocks(data + i * BLOCK_SIZE, block_id, 1);
+    }
+
+    // Indirect block (i_block[12])
+    if (blocks_needed > 12) {
+        uint32_t indirect_block = allocate_block();
+        node->i_block[12] = indirect_block;
+
+        uint32_t indirect_data[128];
+        for (uint32_t i = 12; i < blocks_needed && i < 140; i++) {
+            uint32_t block_id = allocate_block();
+            indirect_data[i - 12] = block_id;
+            write_blocks(data + i * BLOCK_SIZE, block_id, 1);
+        }
+
+        struct BlockBuffer buf;
+        memcpy(buf.buf, indirect_data, sizeof(indirect_data));
+        write_blocks(&buf, indirect_block, 1);
+    }
+}
+
+// Deallocate indirect blocks recursively (level 1 only)
+uint32_t deallocate_block(uint32_t *locations, uint32_t blocks, struct BlockBuffer *bitmap, uint32_t depth, uint32_t *last_bgd, bool bgd_loaded) {
+    (void) bgd_loaded; // Unused for now
+    if (depth == 0) {
+        // Direct blocks
+        for (uint32_t i = 0; i < blocks; i++) {
+            uint32_t id = locations[i];
+            if (id >= 4) {
+                uint32_t byte = (id - 4) / 8;
+                uint8_t bit = (id - 4) % 8;
+                bitmap->buf[byte] &= ~(1 << bit);
+            }
+        }
+    } else if (depth == 1) {
+        // Indirect block (i_block[12])
+        struct BlockBuffer indirect_buf;
+        read_blocks(&indirect_buf, *locations, 1);
+        uint32_t *ptrs = (uint32_t *) indirect_buf.buf;
+        for (uint32_t i = 0; i < 128 && i < blocks - 12; i++) {
+            uint32_t id = ptrs[i];
+            if (id >= 4) {
+                uint32_t byte = (id - 4) / 8;
+                uint8_t bit = (id - 4) % 8;
+                bitmap->buf[byte] &= ~(1 << bit);
+            }
+        }
+        // Free the indirect block itself
+        if (*locations >= 4) {
+            uint32_t byte = (*locations - 4) / 8;
+            uint8_t bit = (*locations - 4) % 8;
+            bitmap->buf[byte] &= ~(1 << bit);
+        }
+    }
+    return *last_bgd;
+}

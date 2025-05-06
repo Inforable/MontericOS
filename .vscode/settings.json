@@ -7,6 +7,11 @@
     "framebuffer.h": "c",
     "stdint.h": "c",
     "interrupt.h": "c",
+<<<<<<< HEAD
     "keyboard.h": "c"
+=======
+    "keyboard.h": "c",
+    "portio.h": "c"
+>>>>>>> f5e8f68249e7465127268f986f2918b967fc4ded
   }
 }

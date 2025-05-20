@@ -28,139 +28,145 @@ bool is_empty_storage(void) {
     return memcmp(buf.buf, fs_signature, BLOCK_SIZE) != 0;
 }
 
-// Inisialisasi directory table untuk root . dan ..
-void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t parent_inode) {
-    memset(node->i_block, 0, sizeof(node->i_block));
-
-    uint8_t dir_block[BLOCK_SIZE];
-    memset(dir_block, 0, BLOCK_SIZE);
-
-    struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)dir_block;
-    entry->inode = inode;
-    entry->name_len = 1; // "."
-    entry->file_type = EXT2_FT_DIR;
-    entry->rec_len = 12 + entry->name_len;
-    if (entry->rec_len % 4 != 0) {
-        entry->rec_len += 4 - (entry->rec_len % 4);
+// Menghitung panjang record directory entry (rec_len)
+uint16_t get_entry_record_len(uint8_t name_len) {
+    uint16_t len = sizeof(struct EXT2DirectoryEntry) + name_len;
+    // Pembulatan ke 4 byte boundary
+    if (len % 4 != 0) {
+        len += (4 - (len % 4));
     }
-    memcpy(dir_block + 12, ".", 1);
+    return len;
+}
 
-    struct EXT2DirectoryEntry *entry2 = (struct EXT2DirectoryEntry *)(dir_block + entry->rec_len);
-    entry2->inode = parent_inode;
-    entry2->name_len = 2; // ".."
-    entry2->file_type = EXT2_FT_DIR;
-    entry2->rec_len = BLOCK_SIZE - entry->rec_len;
-    memcpy((uint8_t*)entry2 + 12, "..", 2);
+// Mengembalikan pointer ke nama file pada directory entry
+char *get_entry_name(void *entry) {
+    return (char *)entry + sizeof(struct EXT2DirectoryEntry);
+}
+
+// Mengembalikan pointer ke directory entry berikutnya
+struct EXT2DirectoryEntry *get_next_directory_entry(struct EXT2DirectoryEntry *entry) {
+    return (struct EXT2DirectoryEntry *)((char *)entry + entry->rec_len);
 }
 
 // Create ext
 void create_ext2(void) {
     struct BlockBuffer buf;
 
-    // Menulis fs_signature ke boot sector (blok 0)
+    // 1. Menulis fs_signature ke boot sector (blok 0)
     memset(buf.buf, 0, BLOCK_SIZE);
     memcpy(buf.buf, fs_signature, BLOCK_SIZE);
     write_blocks(&buf, BOOT_SECTOR, 1);
 
-    // Inisialisasi Superblock
-    memset(&superblock, 0, sizeof(superblock)); // clear superblock
+    // 2. Inisialisasi superblock (block 1)
+    memset(&superblock, 0, sizeof(superblock));
     superblock.s_inodes_count = INODES_PER_GROUP * GROUPS_COUNT;
     superblock.s_blocks_count = DISK_SPACE / BLOCK_SIZE;
-    superblock.s_r_blocks_count = 0; // Kemungkinan ga dipake
-    uint32_t blocks_used_per_group = 1 + 1 + INODES_TABLE_BLOCK_COUNT; // 18
+    superblock.s_r_blocks_count = 0;
+
+    uint32_t blocks_used_per_group = 1 /* block bitmap */
+                                   + 1 /* inode bitmap */
+                                   + INODES_TABLE_BLOCK_COUNT; // inode table blocks
+
     superblock.s_free_blocks_count = superblock.s_blocks_count - (blocks_used_per_group * GROUPS_COUNT + 4);
-    superblock.s_free_inodes_count = superblock.s_inodes_count - 1;
+    superblock.s_free_inodes_count = superblock.s_inodes_count - 1; // inode 1 dipakai root
+
     superblock.s_first_data_block = 1;
     superblock.s_first_ino = 2;
-    uint32_t blockPerGroup = 1024;
-    superblock.s_blocks_per_group = blockPerGroup;
-    superblock.s_frags_per_group = 0; // Kemungkinan ga dipake
+    superblock.s_blocks_per_group = BLOCKS_PER_GROUP;
+    superblock.s_frags_per_group = 0;
     superblock.s_inodes_per_group = INODES_PER_GROUP;
     superblock.s_magic = EXT2_SUPER_MAGIC;
-    superblock.s_prealloc_blocks = 0; //  prealloc block
-    superblock.s_prealloc_dir_blocks = 0; // prealloc dir block
+    superblock.s_prealloc_blocks = 0;
+    superblock.s_prealloc_dir_blocks = 0;
 
-    // Menulis superblock ke block 1
     memset(buf.buf, 0, BLOCK_SIZE);
     memcpy(buf.buf, &superblock, sizeof(superblock));
     write_blocks(&buf, 1, 1);
 
-    // Inisialisasi BGDT
+    // 3. Inisialisasi BGDT (block 2)
     memset(&bgdt, 0, sizeof(bgdt));
     for (uint32_t i = 0; i < GROUPS_COUNT; i++) {
-        bgdt.table[i].bg_block_bitmap = 3 + i * blockPerGroup;
-        bgdt.table[i].bg_inode_bitmap = bgdt.table[i].bg_block_bitmap + 1;
-        bgdt.table[i].bg_inode_table = bgdt.table[i].bg_inode_bitmap + 1;
+        uint32_t base_block = 3 + i * BLOCKS_PER_GROUP;
+        bgdt.table[i].bg_block_bitmap = base_block;
+        bgdt.table[i].bg_inode_bitmap = base_block + 1;
+        bgdt.table[i].bg_inode_table = base_block + 2;
 
-        if (i == 0) { // Untuk block group 0
-            bgdt.table[i].bg_free_blocks_count = blockPerGroup - 22;
+        if (i == 0) {
+            // Block group 0 ada tambahan superblock dan bgdt, total 22 blocks digunakan
+            bgdt.table[i].bg_free_blocks_count = BLOCKS_PER_GROUP - 22;
             bgdt.table[i].bg_free_inodes_count = INODES_PER_GROUP - 1;
             bgdt.table[i].bg_used_dirs_count = 1;
-        } else { // untuk block group 1 - 7
-            bgdt.table[i].bg_free_blocks_count = blockPerGroup - blocks_used_per_group;
+        } else {
+            bgdt.table[i].bg_free_blocks_count = BLOCKS_PER_GROUP - blocks_used_per_group;
             bgdt.table[i].bg_free_inodes_count = INODES_PER_GROUP;
             bgdt.table[i].bg_used_dirs_count = 0;
         }
 
-        bgdt.table[i].bg_pad = 0; // padding 0 karena structnya sizenya udah 32
+        bgdt.table[i].bg_pad = 0;
         memset(bgdt.table[i].bg_reserved, 0, sizeof(bgdt.table[i].bg_reserved));
     }
 
-    // Menulis BGDT ke block 2
     memset(buf.buf, 0, BLOCK_SIZE);
     memcpy(buf.buf, &bgdt, sizeof(bgdt));
     write_blocks(&buf, 2, 1);
 
-    // Inisialisasi block bitmap, inode bitmap, dan root directory
+    // 4. Inisialisasi block bitmap dan inode bitmap untuk tiap group
     for (uint32_t i = 0; i < GROUPS_COUNT; i++) {
-        // Inisialisasi block bitmap
+        // Block bitmap
         memset(buf.buf, 0, BLOCK_SIZE);
 
-        uint32_t used_blocks = blocks_used_per_group;
-        if (i == 0) {
-            used_blocks += 4;
-        }
-        for (uint32_t b = 0; b < used_blocks; b++) {
+        uint32_t reserved_blocks = blocks_used_per_group;
+        if (i == 0) reserved_blocks += 4; // tambahan superblock + bgdt di group 0
+
+        for (uint32_t b = 0; b < reserved_blocks; b++) {
             uint32_t byte_index = b / 8;
             uint8_t bit_index = b % 8;
             buf.buf[byte_index] |= (1 << bit_index);
         }
         write_blocks(&buf, bgdt.table[i].bg_block_bitmap, 1);
 
-        // Inisialisasi inode bitmap
-        memset(&buf, 0, BLOCK_SIZE);
+        // Inode bitmap
+        memset(buf.buf, 0, BLOCK_SIZE);
         if (i == 0) {
-            buf.buf[0] = 0x02; // untuk block group 1 yang inode kedua udah dipakai
+            buf.buf[0] |= 0x02; // inode 2 (root) dipakai
         }
         write_blocks(&buf, bgdt.table[i].bg_inode_bitmap, 1);
-
-        // Inisialisasi root inode dan direktori di block group 0
-        if (i == 0) {
-            struct EXT2Inode root_inode;
-            memset(&root_inode, 0, sizeof(root_inode));
-            root_inode.i_mode = EXT2_S_IFDIR;
-            root_inode.i_size = BLOCK_SIZE;
-            root_inode.i_blocks = 1;
-            root_inode.i_block[0] = bgdt.table[i].bg_inode_table + INODES_TABLE_BLOCK_COUNT; // letak blocknya tepat setelah table inode
-
-            memset(buf.buf, 0, BLOCK_SIZE);
-            memcpy(buf.buf, &root_inode, sizeof(root_inode));
-            write_blocks(&buf, bgdt.table[i].bg_inode_table, 1);
-
-            // Membuat direktori root dengan entry '.' dan '..'
-            memset(buf.buf, 0, BLOCK_SIZE);
-            init_directory_table(&root_inode, 2, 2);
-            write_blocks(&buf, root_inode.i_block[0], 1);
-        }
     }
 
-    // // update (sebenarnya udah di state di awal sih)
-    // superblock.s_free_blocks_count = superblock.s_blocks_count - (19 * GROUPS_COUNT + 4);
-    // superblock.s_free_inodes_count = superblock.s_inodes_count - 1;  // inode root sudah dipakai di group 0
+    // 5. Inisialisasi inode table group 0 (root inode)
+    for (uint32_t j = 0; j < INODES_TABLE_BLOCK_COUNT; j++) {
+        memset(buf.buf, 0, BLOCK_SIZE);
+        if (j == 0) {
+            struct EXT2Inode *inode_ptr = (struct EXT2Inode *)(buf.buf + INODE_SIZE * 1); // inode ke-2 (index 1)
 
-    // memset(&buf, 0, sizeof(buf));
-    // memcpy(buf.buf, &superblock, sizeof(superblock));
-    // write_blocks(&buf, 1, 1);
+            inode_ptr->i_mode = EXT2_S_IFDIR;
+            inode_ptr->i_size = BLOCK_SIZE;
+            inode_ptr->i_blocks = 2;
+            inode_ptr->i_block[0] = bgdt.table[0].bg_inode_table + INODES_TABLE_BLOCK_COUNT; // blok data root directory
+            // field lainnya sudah zero oleh memset
+        }
+        write_blocks(&buf, bgdt.table[0].bg_inode_table + j, 1);
+    }
+
+    // 6. Inisialisasi direktori root ('.' dan '..')
+    memset(buf.buf, 0, BLOCK_SIZE);
+    struct EXT2DirectoryEntry *dot = (struct EXT2DirectoryEntry *)buf.buf;
+
+    dot->inode = 2;
+    dot->rec_len = get_entry_record_len(1);
+    dot->name_len = 1;
+    dot->file_type = EXT2_FT_DIR;
+    memcpy(get_entry_name(dot), ".", 1);
+
+    struct EXT2DirectoryEntry *dotdot = get_next_directory_entry(dot);
+    dotdot->inode = 2;
+    dotdot->rec_len = BLOCK_SIZE - dot->rec_len;
+    dotdot->name_len = 2;
+    dotdot->file_type = EXT2_FT_DIR;
+    memcpy(get_entry_name(dotdot), "..", 2);
+
+    uint32_t root_dir_block = bgdt.table[0].bg_inode_table + INODES_TABLE_BLOCK_COUNT;
+    write_blocks(&buf, root_dir_block, 1);
 }
 
 // Inisialisasi sistem

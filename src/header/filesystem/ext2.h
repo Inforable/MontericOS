@@ -12,14 +12,17 @@
 #define BOOT_SECTOR 0 // legacy from FAT32 filesystem IF2130 OS
 #define DISK_SPACE 4194304u // 4MB disk space (because our disk or storage.bin is 4MB)
 #define EXT2_SUPER_MAGIC 0xEF53 // this indicating that the filesystem used by OS is ext2
-#define INODE_SIZE sizeof(struct EXT2Inode) // size of inode
-#define INODES_PER_TABLE (BLOCK_SIZE / INODE_SIZE) // number of inode per block (512 / )
-#define GROUPS_COUNT (BLOCK_SIZE / sizeof(struct EXT2BlockGroupDescriptor)) / 2u // number of groups in the filesystem
-#define BLOCKS_PER_GROUP (DISK_SPACE / BLOCK_SIZE / GROUPS_COUNT) // number of blocks per group
-#define INODES_TABLE_BLOCK_COUNT 16u 
-#define INODES_PER_GROUP (INODES_PER_TABLE * INODES_TABLE_BLOCK_COUNT) // number of inodes per group
-
-
+// size of inode
+#define INODE_SIZE sizeof(struct EXT2Inode) // 70 bytes
+// number of inode per block (512 / )
+#define INODES_PER_TABLE (BLOCK_SIZE / INODE_SIZE) // 7 inode
+// number of groups in the filesystem
+#define GROUPS_COUNT (BLOCK_SIZE / sizeof(struct EXT2BlockGroupDescriptor)) / 2u // (512 / 32) / 2 : 8 groups
+// number of blocks per group
+#define BLOCKS_PER_GROUP (DISK_SPACE / BLOCK_SIZE) / GROUPS_COUNT // 1024 block with 512 bytes each block
+#define INODES_TABLE_BLOCK_COUNT 16u // Inode table dalam setiap block group menempati 16 block
+// number of inodes per group
+#define INODES_PER_GROUP (INODES_PER_TABLE * INODES_TABLE_BLOCK_COUNT) // 112 inodes
 
 /**
  * inodes constant 
@@ -350,12 +353,6 @@ int8_t delete(struct EXT2DriverRequest request);
 uint32_t allocate_node(void); 
 
 /**
- * @brief Allocate a free block from the disk
- * @return ID block (LBA) yang berhasil dialokasikan
- */
-uint32_t allocate_block(void);
-
-/**
  * @brief deallocate node from the disk, will also deallocate its used blocks
  * also all of the blocks of indirect blocks if necessary
  * @param inode that needs to be deallocated
@@ -400,18 +397,4 @@ void allocate_node_blocks(void *ptr, struct EXT2Inode *node, uint32_t prefered_b
  */
 void sync_node(struct EXT2Inode *node, uint32_t inode);
 
-/* ============================ OTHER FUNCTION ========================*/
-/**
- * @brief Get pointer to the cached superblock stored in memory (RAM)
- * @return const pointer to EXT2Superblock structure
- */
-const struct EXT2Superblock *get_superblock();
-
-/**
- * @brief Read an inode from disk to memory
- * @param node pointer to EXT2Inode to be filled
- * @param inode index (starting from 1)
- */
-void read_inode(struct EXT2Inode *node, uint32_t inode);
-
-#endif // _EXT2_H
+#endif

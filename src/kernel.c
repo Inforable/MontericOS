@@ -79,21 +79,28 @@ extern void load_gdt(struct GDTR *gdtr);
 // }
 
 // ini kernel_setup ext2 testing
-// void kernel_setup(void) {
-//     initialize_filesystem_ext2();
+void kernel_setup(void) {
+    init_gdt();
+    load_gdt(&_gdt_gdtr);
+    pic_remap();
+    initialize_idt();
+    activate_keyboard_interrupt();
+    framebuffer_clear();
+    framebuffer_set_cursor(0, 0);
+    initialize_filesystem_ext2();
 
-//     framebuffer_clear();
-//     framebuffer_write(0, 0, 'S', 0xF, 0);
+    // framebuffer_clear();
+    // framebuffer_write(0, 0, 'S', 0xF, 0);
     
-//     const struct EXT2Superblock *sb = get_superblock();
-//     if (sb->s_magic == EXT2_SUPER_MAGIC) {
-//         framebuffer_write(0, 1, 'O', 0xA, 0); // OK
-//     } else {
-//         framebuffer_write(0, 1, 'X', 0x4, 0); // Gagal
-//     }
+    // const struct EXT2Superblock *sb = get_superblock();
+    // if (sb->s_magic == EXT2_SUPER_MAGIC) {
+    //     framebuffer_write(0, 1, 'O', 0xA, 0); // OK
+    // } else {
+    //     framebuffer_write(0, 1, 'X', 0x4, 0); // Gagal
+    // }
 
-//     while (true);
-// }
+    // while (true);
+}
 
 
 // ini kernel_setup ext2 read testing and write testing
@@ -162,80 +169,80 @@ extern void load_gdt(struct GDTR *gdtr);
 // }
 
 // ini kernel_setup ext2 delete, read testing and write testing for file
-void kernel_setup(void) {
-    init_gdt();
-    load_gdt(&_gdt_gdtr);
-    pic_remap();
-    initialize_idt();
-    activate_keyboard_interrupt();
-    framebuffer_clear();
-    framebuffer_set_cursor(0, 0);
+// void kernel_setup(void) {
+//     init_gdt();
+//     load_gdt(&_gdt_gdtr);
+//     pic_remap();
+//     initialize_idt();
+//     activate_keyboard_interrupt();
+//     framebuffer_clear();
+//     framebuffer_set_cursor(0, 0);
 
-    // Initialize EXT2 filesystem
-    initialize_filesystem_ext2();
+//     // Initialize EXT2 filesystem
+//     initialize_filesystem_ext2();
 
-    char *text = "Halo Dunia!";
-    struct EXT2DriverRequest req_write = {
-        .buf = text,
-        .name = "a",
-        .name_len = 1,
-        .parent_inode = 1,
-        .buffer_size = 11,
-        .is_directory = false
-    };
+//     char *text = "Halo Dunia!";
+//     struct EXT2DriverRequest req_write = {
+//         .buf = text,
+//         .name = "a",
+//         .name_len = 1,
+//         .parent_inode = 1,
+//         .buffer_size = 11,
+//         .is_directory = false
+//     };
 
-    int8_t res_write = write(&req_write);
+//     int8_t res_write = write(&req_write);
 
-    uint8_t read_buf1[512] = {0};
-    struct EXT2DriverRequest req_read1 = {
-        .buf = read_buf1,
-        .name = "a",
-        .name_len = 1,
-        .parent_inode = 1,
-        .buffer_size = 512,
-        .is_directory = false
-    };
+//     uint8_t read_buf1[512] = {0};
+//     struct EXT2DriverRequest req_read1 = {
+//         .buf = read_buf1,
+//         .name = "a",
+//         .name_len = 1,
+//         .parent_inode = 1,
+//         .buffer_size = 512,
+//         .is_directory = false
+//     };
 
-    int8_t res_read1 = read(req_read1);
+//     int8_t res_read1 = read(req_read1);
 
-    struct EXT2DriverRequest req_delete = {
-        .name = "a",
-        .name_len = 1,
-        .parent_inode = 1,
-        .is_directory = false
-    };
+//     struct EXT2DriverRequest req_delete = {
+//         .name = "a",
+//         .name_len = 1,
+//         .parent_inode = 1,
+//         .is_directory = false
+//     };
 
-    int8_t res_delete = delete(req_delete);
+//     int8_t res_delete = delete(req_delete);
 
-    uint8_t read_buf2[512] = {0};
-    struct EXT2DriverRequest req_read2 = {
-        .buf = read_buf2,
-        .name = "a",
-        .name_len = 1,
-        .parent_inode = 1,
-        .buffer_size = 512,
-        .is_directory = false
-    };
+//     uint8_t read_buf2[512] = {0};
+//     struct EXT2DriverRequest req_read2 = {
+//         .buf = read_buf2,
+//         .name = "a",
+//         .name_len = 1,
+//         .parent_inode = 1,
+//         .buffer_size = 512,
+//         .is_directory = false
+//     };
 
-    int8_t res_read2 = read(req_read2);
+//     int8_t res_read2 = read(req_read2);
 
-    // Output status
-    framebuffer_write(1, 0, 'W', 0xF, 0); framebuffer_write(1, 1, '0' + res_write, 0xF, 0);
-    framebuffer_write(1, 3, 'R', 0xF, 0); framebuffer_write(1, 4, '0' + res_read1, 0xF, 0);
-    framebuffer_write(1, 6, 'D', 0xF, 0); framebuffer_write(1, 7, '0' + res_delete, 0xF, 0);
-    framebuffer_write(1, 9, 'R', 0xF, 0); framebuffer_write(1, 10, '0' + res_read2, 0xF, 0);
+//     // Output status
+//     framebuffer_write(1, 0, 'W', 0xF, 0); framebuffer_write(1, 1, '0' + res_write, 0xF, 0);
+//     framebuffer_write(1, 3, 'R', 0xF, 0); framebuffer_write(1, 4, '0' + res_read1, 0xF, 0);
+//     framebuffer_write(1, 6, 'D', 0xF, 0); framebuffer_write(1, 7, '0' + res_delete, 0xF, 0);
+//     framebuffer_write(1, 9, 'R', 0xF, 0); framebuffer_write(1, 10, '0' + res_read2, 0xF, 0);
 
-    // Expected: read1 succeed and match, delete succeed, read2 fail
-    if (res_write == 0 && res_read1 == 0 &&
-        memcmp(read_buf1, text, 11) == 0 &&
-        res_delete == 0 && res_read2 == 2) {
-        framebuffer_write(0, 0, 'O', 0xA, 0);
-        framebuffer_write(0, 1, 'K', 0xA, 0);
-    } else {
-        framebuffer_write(0, 0, 'E', 0x4, 0);
-        framebuffer_write(0, 1, 'R', 0x4, 0);
-        framebuffer_write(0, 2, 'R', 0x4, 0);
-    }
+//     // Expected: read1 succeed and match, delete succeed, read2 fail
+//     if (res_write == 0 && res_read1 == 0 &&
+//         memcmp(read_buf1, text, 11) == 0 &&
+//         res_delete == 0 && res_read2 == 2) {
+//         framebuffer_write(0, 0, 'O', 0xA, 0);
+//         framebuffer_write(0, 1, 'K', 0xA, 0);
+//     } else {
+//         framebuffer_write(0, 0, 'E', 0x4, 0);
+//         framebuffer_write(0, 1, 'R', 0x4, 0);
+//         framebuffer_write(0, 2, 'R', 0x4, 0);
+//     }
 
-    while (true);
-}
+//     while (true);
+// }

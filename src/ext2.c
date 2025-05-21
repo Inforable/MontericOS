@@ -184,6 +184,72 @@ void initialize_filesystem_ext2(void) {
     }
 }
 
-// int8_t read_directory(struct EXT2DriverRequest* request) {
-//     // Validasi
-// }
+// Menghitung indeks bgd
+uint32_t inode_to_bgd(uint32_t inode) {
+    return (inode - 1) / INODES_PER_GROUP;
+}
+
+// Menghitung indeks lokal inode
+uint32_t inode_to_local(uint32_t inode) {
+    return (inode - 1) % INODES_PER_GROUP;
+}
+
+// Read directory
+int8_t read_directory(struct EXT2DriverRequest* request) {
+    // Validasi pointer request, buffer dan panjang nama harus valid
+    if (!request || !request->buf || request->name_len == 0) {
+        return -1; // Invalid request
+    }
+
+    // Validasi nomor inode parent harus valid (tidak 0 dan tidak melebihi max inode)
+    uint32_t parent_inode_num = request->parent_inode;
+    if (parent_inode_num == 0 || parent_inode_num > INODES_PER_GROUP * GROUPS_COUNT) {
+        return -1; // Invalid parent folder
+    }
+
+    // Mencari block group descriptor index dan index inode lokal untuk parent inode
+    uint32_t bgd_index = inode_to_bgd(parent_inode_num);
+    uint32_t local_inode_index = inode_to_local(parent_inode_num);
+
+    // Membaca block inode table yang mengandung inode parent
+    memset(&buf, 0, BLOCK_SIZE);
+    read_blocks(&buf, bgdt.table[bgd_index].bg_inode_table + (local_inode_index / INODES_PER_TABLE), 1);
+    struct EXT2Inode *inode_table = (struct EXT2Inode *)buf.buf;
+    struct EXT2Inode *parent_inode = &inode_table[local_inode_index % INODES_PER_TABLE];
+
+    // Validasi inode parent harus folder
+    if ((parent_inode->i_mode & EXT2_S_IFDIR) == 0) {
+        return 1; // bukan folder
+    }
+
+    // Membaca block data direktori (blok pertama) ke buf
+    read_blocks(&buf, parent_inode->i_block[0],1);
+
+    struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)buf.buf;
+
+    while ((uint8_t *)entry < buf.buf + BLOCK_SIZE && entry->inode != 0) {
+        char *entry_name = get_entry_name(entry);
+
+        if (entry->name_len == request->name_len && memcmp(entry_name, request->name, request->name_len) == 0) {
+            if (entry->file_type != EXT2_FT_DIR) {
+                return 1; // bukan sebagai folder
+            }
+
+            // Membaca inode folder entry
+            bgd_index = inode_to_bgd(entry->inode);
+            local_inode_index = inode_to_local(entry->inode);
+
+            memset(&buf, 0, BLOCK_SIZE);
+            read_blocks(&buf, bgdt.table[bgd_index].bg_inode_table + (local_inode_index / INODES_PER_TABLE), 1);
+            inode_table = (struct EXT2Inode *)buf.buf;
+
+            struct EXT2Inode *dir_inode = &inode_table[local_inode_index % INODES_PER_TABLE];
+
+            // Menyalin isi inode ke buffer
+            memcpy(request->buf, dir_inode, sizeof(struct EXT2Inode));
+            return 0; // Sukses
+        }
+        entry = get_next_directory_entry(entry);
+    }
+    return 2; // Tidak ditemukan folder
+}

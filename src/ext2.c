@@ -7,6 +7,7 @@
 
 static struct EXT2Superblock superblock; // Static for superBlock
 static struct EXT2BlockGroupDescriptorTable bgdt; // Static for Block Group Descriptor Table
+static struct BlockBuffer buf;
 
 // Signature filesystem write to boot sector
 const uint8_t fs_signature[BLOCK_SIZE] = {
@@ -21,7 +22,7 @@ const uint8_t fs_signature[BLOCK_SIZE] = {
 
 // Mengecek apakah storage kosong atau tidak
 bool is_empty_storage(void) {
-    struct BlockBuffer buf;
+    memset(&buf, 0, BLOCK_SIZE);
     read_blocks(&buf, BOOT_SECTOR, 1);
 
     // Membandingkan seluruh isi boot sector dengan fs_signature
@@ -50,8 +51,6 @@ struct EXT2DirectoryEntry *get_next_directory_entry(struct EXT2DirectoryEntry *e
 
 // Create ext
 void create_ext2(void) {
-    struct BlockBuffer buf;
-
     // 1. Menulis fs_signature ke boot sector (blok 0)
     memset(buf.buf, 0, BLOCK_SIZE);
     memcpy(buf.buf, fs_signature, BLOCK_SIZE);
@@ -60,9 +59,10 @@ void create_ext2(void) {
     // 2. Inisialisasi superblock (block 1)
     memset(&superblock, 0, sizeof(superblock));
     superblock.s_inodes_count = INODES_PER_GROUP * GROUPS_COUNT;
-    superblock.s_blocks_count = DISK_SPACE / BLOCK_SIZE;
+    superblock.s_blocks_count = DISK_SPACE / BLOCK_SIZE; // 8192
     superblock.s_r_blocks_count = 0;
 
+    //uint32_t blocksPerGroup = 1024;
     uint32_t blocks_used_per_group = 1 /* block bitmap */
                                    + 1 /* inode bitmap */
                                    + INODES_TABLE_BLOCK_COUNT; // inode table blocks
@@ -71,9 +71,9 @@ void create_ext2(void) {
     superblock.s_free_inodes_count = superblock.s_inodes_count - 1; // inode 1 dipakai root
 
     superblock.s_first_data_block = 1;
-    superblock.s_first_ino = 2;
+    superblock.s_first_ino = 2; // Buat root inode
     superblock.s_blocks_per_group = BLOCKS_PER_GROUP;
-    superblock.s_frags_per_group = 0;
+    superblock.s_frags_per_group = BLOCKS_PER_GROUP;
     superblock.s_inodes_per_group = INODES_PER_GROUP;
     superblock.s_magic = EXT2_SUPER_MAGIC;
     superblock.s_prealloc_blocks = 0;
@@ -174,8 +174,6 @@ void initialize_filesystem_ext2(void) {
     if (is_empty_storage()) {
         create_ext2(); // kalau kosong, buat filesystem baru
     } else {
-        struct BlockBuffer buf;
-
         // Baca SuperBlock
         read_blocks(&buf, 1, 1); // Ini baca dari block 1
         memcpy(&superblock, buf.buf, sizeof(struct EXT2Superblock));
@@ -185,3 +183,7 @@ void initialize_filesystem_ext2(void) {
         memcpy(&bgdt, buf.buf, sizeof(struct EXT2BlockGroupDescriptorTable));
     }
 }
+
+// int8_t read_directory(struct EXT2DriverRequest* request) {
+//     // Validasi
+// }

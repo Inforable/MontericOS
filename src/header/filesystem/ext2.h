@@ -13,13 +13,13 @@
 #define DISK_SPACE 4194304u // 4MB disk space (because our disk or storage.bin is 4MB)
 #define EXT2_SUPER_MAGIC 0xEF53 // this indicating that the filesystem used by OS is ext2
 // size of inode
-#define INODE_SIZE sizeof(struct EXT2Inode) // 70 bytes
+#define INODE_SIZE sizeof(struct EXT2Inode) // 72 bytes
 // number of inode per block (512 / )
 #define INODES_PER_TABLE (BLOCK_SIZE / INODE_SIZE) // 7 inode
 // number of groups in the filesystem
 #define GROUPS_COUNT (BLOCK_SIZE / sizeof(struct EXT2BlockGroupDescriptor)) / 2u // (512 / 32) / 2 : 8 groups
 // number of blocks per group
-#define BLOCKS_PER_GROUP (DISK_SPACE / BLOCK_SIZE) / GROUPS_COUNT // 1024 block with 512 bytes each block
+#define BLOCKS_PER_GROUP (((DISK_SPACE) / (BLOCK_SIZE)) / (GROUPS_COUNT)) // 1024 block with 512 bytes each block
 #define INODES_TABLE_BLOCK_COUNT 16u // Inode table dalam setiap block group menempati 16 block
 // number of inodes per group
 #define INODES_PER_GROUP (INODES_PER_TABLE * INODES_TABLE_BLOCK_COUNT) // 112 inodes

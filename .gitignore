@@ -2,3 +2,7 @@
 *.iso
 *.bin
 kernel
+shell
+shell_elf
+inserter
+storage.bin

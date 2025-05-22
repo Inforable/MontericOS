@@ -35,11 +35,7 @@ int main(void) {
             cmd_line[cmd_length] = '\0';
 
             syscall(5, (uint32_t)'\n', BIOS_WHITE, 0);
-            if (strcmp(cmd_line, "exit") == 0) {
-                syscall(6, (uint32_t)"Exiting...\n", 12, BIOS_WHITE);
-                cmd_length = 0;
-                break;
-            }
+            process_command(cmd_line);
             syscall(6, (uint32_t)cmd_line, cmd_length, BIOS_WHITE);
             cmd_length = 0;
             syscall(5, (uint32_t)'\n', BIOS_WHITE, 0);

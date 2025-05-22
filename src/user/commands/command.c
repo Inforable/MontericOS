@@ -2,7 +2,7 @@
 #include "header/user/syscall.h"
 
 // Actual definitions
-uint32_t current_dir_inode = 1;  // Start at root
+uint32_t current_dir_inode = 2;  // Start at root
 char current_path[256] = "/";    // Start at root path
 
 // File system operations using syscalls
@@ -112,14 +112,14 @@ void process_command(char cmd_line[]) {
         // Process the cd command
         if (cmd_cd(argc - 1, &argv[1]) != 0) {
             char error_msg[28] = "Failed to change directory\n";
-            syscall(6, (uint32_t)error_msg, sizeof(error_msg)-1, BIOS_RED);
+            fputs(error_msg, stderr);
         }
-    } else {
+    }
+    else {
         // Default echo for unrecognized commands
         char echo[] = "Command: ";
-        syscall(6, (uint32_t)echo, sizeof(echo)-1, BIOS_GREEN);
-        syscall(6, (uint32_t)cmd_line, strlen(cmd_line), BIOS_GREEN);
-        char nl = '\n';
-        syscall(6, (uint32_t)&nl, 1, BIOS_GREEN);
+        fputs(echo, stdout);
+        fputs(cmd_line, stdout);
+        fputs("\n", stdout);
     }
 }

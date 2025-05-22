@@ -5,6 +5,19 @@
 #include "header/user/command.h"
 #include "header/user/syscall.h"
 
+// Global shell state
+struct ShellState state = {
+    .hostname = "montericOS@2025",
+    .colon = ":",
+    .shell = "$ ",
+    .hostname_len = 15,  // Length of "montericOS@2025"
+    .colon_len = 1,      // Length of ":"
+    .shell_len = 2,      // Length of "$ "
+    .prompt_size = 0,
+    .current_dir_inode = ROOT_INODE,  // Root inode is 2
+    .path_to_print = "/"     // Start at root directory
+};
+
 void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx) {
     __asm__ volatile("mov %0, %%ebx" : /* <Empty> */ : "r"(ebx));
     __asm__ volatile("mov %0, %%ecx" : /* <Empty> */ : "r"(ecx));
@@ -13,18 +26,25 @@ void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx) {
     __asm__ volatile("int $0x30");
 }
 
-int main(void) {
-    char prompt[] = "montericOS@2025";
-    char prompt2[] = "$ ";
-    const int prompt_len = sizeof(prompt) - 1;
-    const int prompt2_len = sizeof(prompt2) - 1;
-    
-    syscall(6, (uint32_t)prompt, prompt_len, BIOS_LIGHT_MAGENTA);
-    syscall(6, (uint32_t)prompt2, prompt2_len, BIOS_LIGHT_GREEN);
-    
-    char cmd_line[MAX_LINE_LENGTH] = {0};
-    int cmd_length = 0;
+// Helper function to display prompt using fields from state
+void display_prompt(void) {
+    syscall(6, (uint32_t)state.hostname, state.hostname_len, BIOS_LIGHT_MAGENTA);
+    syscall(6, (uint32_t)state.colon, state.colon_len, BIOS_LIGHT_GREEN);
+    syscall(6, (uint32_t)state.path_to_print, strlen(state.path_to_print), BIOS_LIGHT_CYAN);
+    syscall(6, (uint32_t)state.shell, state.shell_len, BIOS_LIGHT_GREEN);
+}
 
+// Helper function to clear command buffer
+void clear_command(void) {
+    state.prompt_size = 0;
+    memset(state.prompt_val, 0, MAX_LINE_LENGTH);
+}
+
+int main(void) {
+    // Display initial prompt
+    display_prompt();
+    
+    // Enable keyboard input
     syscall(7, 0, 0, 0);
 
     while (true) {
@@ -32,28 +52,33 @@ int main(void) {
         syscall(4, (uint32_t)&c, 1, 0);
         
         if (c == '\n') {
-            cmd_line[cmd_length] = '\0';
+            // Terminate command string
+            state.prompt_val[state.prompt_size] = '\0';
 
+            // Process the command
             syscall(5, (uint32_t)'\n', BIOS_WHITE, 0);
-            process_command(cmd_line);
-            syscall(6, (uint32_t)cmd_line, cmd_length, BIOS_WHITE);
-            cmd_length = 0;
-            syscall(5, (uint32_t)'\n', BIOS_WHITE, 0);
+            process_command(state.prompt_val);
+            
+            // Reset for next command
+            clear_command();
 
-            syscall(6, (uint32_t)prompt, prompt_len, BIOS_LIGHT_MAGENTA);
-
-            syscall(6, (uint32_t)prompt2, prompt2_len, BIOS_LIGHT_GREEN);
-        } else if (c == '\b') {
-            if (cmd_length > 0) {
-                cmd_length--;
+            // Show prompt again
+            display_prompt();
+        } 
+        else if (c == '\b') {
+            // Handle backspace
+            if (state.prompt_size > 0) {
+                state.prompt_size--;
                 char bs_seq[] = "\b \b";
                 syscall(6, (uint32_t)bs_seq, 3, BIOS_WHITE);
             }
-        } else if (c != 0) {
+        } 
+        else if (c != 0) {
+            // Echo character and add to buffer
             syscall(6, (uint32_t)&c, 1, BIOS_WHITE);
             
-            if (cmd_length < MAX_LINE_LENGTH - 1) {
-                cmd_line[cmd_length++] = c;
+            if (state.prompt_size < MAX_LINE_LENGTH - 1) {
+                state.prompt_val[state.prompt_size++] = c;
             }
         }
     }

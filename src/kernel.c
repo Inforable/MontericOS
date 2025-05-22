@@ -8,12 +8,13 @@
 #include "header/cpu/portio.h"
 #include "header/driver/disk.h"
 #include "header/filesystem/ext2.h"
+#include "header/memory/paging.h"
 
 #define FRAMEBUFFER_WIDTH 80
 
 extern void load_gdt(struct GDTR *gdtr);
 
-// ini kernel_setup keyboard testing
+// // ini kernel_setup keyboard testing
 // void kernel_setup(void)
 // {
 //     init_gdt();
@@ -23,7 +24,7 @@ extern void load_gdt(struct GDTR *gdtr);
 //     activate_keyboard_interrupt();
 //     framebuffer_clear();
 //     framebuffer_set_cursor(0, 0);
-//
+
 //     int row = 0, col = 0; 
 //     keyboard_state_activate();
 //     while (true)
@@ -137,68 +138,28 @@ void kernel_setup(void) {
     activate_keyboard_interrupt();
     framebuffer_clear();
     framebuffer_set_cursor(0, 0);
-
     initialize_filesystem_ext2();
+    gdt_install_tss();
+    set_tss_register();
+    
+    // PHASE 1: Create and map page frames before loading
+    paging_allocate_user_page_frame(&_paging_kernel_page_directory, (uint8_t*) 0);
 
-    // Buffer untuk baca data direktori dan file
-    static uint8_t buffer[512];
-
-    // Write
-    struct EXT2DriverRequest write_req = {0};
-    write_req.parent_inode = 2;  // root inode
-    write_req.name = "testfile";
-    write_req.name_len = 8;
-    write_req.buf = (void *)"Hello EXT2!";
-    write_req.buffer_size = 11;
-    write_req.is_directory = false;
-
-    int8_t res_write = write(&write_req);
-
-    framebuffer_write(0, 0, 'W', 0xF, 0);
-    framebuffer_write(0, 1, 'r', 0xF, 0);
-    framebuffer_write(0, 2, 'i', 0xF, 0);
-    framebuffer_write(0, 3, 't', 0xF, 0);
-    framebuffer_write(0, 4, 'e', 0xF, 0);
-    framebuffer_write(0, 5, ':', 0xF, 0);
-    framebuffer_write(0, 6, '0' + (res_write >= 0 ? res_write : 0), 0xF, 0);
-
-    // Read Directory
-    struct EXT2DriverRequest dir_req = {0};
-    dir_req.parent_inode = 2; // root
-    dir_req.name = ".";
-    dir_req.name_len = 1;
-    dir_req.buf = buffer;
-    dir_req.buffer_size = sizeof(buffer);
-
-    int8_t res_read_dir = read_directory(&dir_req);
-
-    framebuffer_write(1, 0, 'D', 0xF, 0);
-    framebuffer_write(1, 1, 'i', 0xF, 0);
-    framebuffer_write(1, 2, 'r', 0xF, 0);
-    framebuffer_write(1, 3, ':', 0xF, 0);
-    framebuffer_write(1, 4, '0' + (res_read_dir >= 0 ? res_read_dir : 0), 0xF, 0);
-
-    // Read (file)
-    struct EXT2DriverRequest read_req = {0};
-    read_req.parent_inode = 2; // root
-    read_req.name = "testfile";
-    read_req.name_len = 8;
-    read_req.buf = buffer;
-    read_req.buffer_size = sizeof(buffer);
-    read_req.is_directory = false;
-
-    int8_t res_read = read(read_req);
-
-    framebuffer_write(2, 0, 'R', 0xF, 0);
-    framebuffer_write(2, 1, 'e', 0xF, 0);
-    framebuffer_write(2, 2, 'a', 0xF, 0);
-    framebuffer_write(2, 3, 'd', 0xF, 0);
-    framebuffer_write(2, 4, ':', 0xF, 0);
-    framebuffer_write(2, 5, '0' + (res_read >= 0 ? res_read : 0), 0xF, 0);
-
-    if (res_read == 0) {
-        framebuffer_write(3, 0, buffer[0], 0xF, 0);
-    }
+    
+    // Read to temporary buffer first
+    struct EXT2DriverRequest request = {
+        .buf                   = (uint8_t*)0,  // Use temp buffer instead of 0
+        .name                  = "shell",
+        .parent_inode          = 2,
+        .buffer_size           = 0x100000,
+        .name_len              = 5,
+    };
+    
+    read(request);
+    
+    // Set TSS $esp pointer and jump to shell only after complete setup
+    set_tss_kernel_current_stack();
+    kernel_execute_user_program((uint8_t*) 0);
 }
 
 // ini kernel_setup ext2 read testing and write testing

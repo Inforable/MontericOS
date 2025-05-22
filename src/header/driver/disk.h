@@ -6,11 +6,11 @@
 #include <stddef.h>
 
 /* -- ATA PIO status codes -- */
-#define ATA_STATUS_BSY   0x80
-#define ATA_STATUS_RDY   0x40
-#define ATA_STATUS_DRQ   0x08
-#define ATA_STATUS_DF    0x20
-#define ATA_STATUS_ERR   0x01
+#define ATA_STATUS_BSY   0x80 // busy
+#define ATA_STATUS_RDY   0x40 // ready
+#define ATA_STATUS_DRQ   0x08 // data request
+#define ATA_STATUS_DF    0x20 // device fault
+#define ATA_STATUS_ERR   0x01 // error
 
 #define BLOCK_SIZE      512
 #define HALF_BLOCK_SIZE (BLOCK_SIZE/2)
@@ -20,7 +20,7 @@
 // Block buffer data type - @param buf Byte buffer with size of BLOCK_SIZE
 struct BlockBuffer {
     uint8_t buf[BLOCK_SIZE];
-} __attribute__((packed));
+} __attribute__((packed)); // biar gada padding
 
 
 

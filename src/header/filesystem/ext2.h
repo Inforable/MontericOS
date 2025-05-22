@@ -104,6 +104,7 @@ struct EXT2Superblock
  * reference: 
  * - https://www.nongnu.org/ext2-doc/ext2.html#block-group-descriptor-table
  */
+// Struktur untuk Block Group
 struct EXT2BlockGroupDescriptor
 {
     /**
@@ -195,6 +196,7 @@ struct EXT2InodeTable
  * - https://www.nongnu.org/ext2-doc/ext2.html#linked-directories
  */
 
+// Menyimpan blok data untuk direktori
 struct EXT2DirectoryEntry
 {
     uint32_t inode; // 32bit value indicating the inode number of the file entry. A value of 0 indicate that the entry is not used.
@@ -397,4 +399,5 @@ void allocate_node_blocks(void *ptr, struct EXT2Inode *node, uint32_t prefered_b
  */
 void sync_node(struct EXT2Inode *node, uint32_t inode);
 
+void read_inode(uint32_t inode_num, struct EXT2Inode *inode_out);
 #endif

@@ -25,7 +25,8 @@ static struct PageManagerState page_manager_state = {
         [0]                            = true,
         [1 ... PAGE_FRAME_MAX_COUNT-1] = false
     },
-    .free_page_frame_count = PAGE_FRAME_MAX_COUNT - 1
+    .free_page_frame_count = PAGE_FRAME_MAX_COUNT - 1,
+    .physical_addr_pointr = (uint8_t *) 0,
 };
 
 void update_page_directory_entry(
@@ -35,8 +36,11 @@ void update_page_directory_entry(
     struct PageDirectoryEntryFlag flag
 ) {
     uint32_t page_index = ((uint32_t) virtual_addr >> 22) & 0x3FF;
-    page_dir->table[page_index].flag          = flag;
-    page_dir->table[page_index].lower_address = ((uint32_t) physical_addr >> 22) & 0x3FF;
+    page_dir->table[page_index].flag = flag;
+    
+    // FIX: Store full 20-bit physical page frame number (for 4MB pages)
+    page_dir->table[page_index].lower_address = ((uint32_t) physical_addr >> 22);
+    
     flush_single_tlb(virtual_addr);
 }
 
@@ -71,6 +75,7 @@ bool paging_allocate_user_page_frame(struct PageDirectory *page_dir, void *virtu
         if(!page_manager_state.page_frame_map[i]){
             freeframe = i;
             page_manager_state.page_frame_map[i] = true;
+            page_manager_state.free_page_frame_count--;
             break;
         }
     }
@@ -84,7 +89,7 @@ bool paging_allocate_user_page_frame(struct PageDirectory *page_dir, void *virtu
         .use_pagesize_4_mb = true,
     };
 
-    update_page_directory_entry(page_dir, (void *)(freeframe), virtual_addr, flag);
+    update_page_directory_entry(page_dir, (void *)(freeframe * PAGE_FRAME_SIZE), virtual_addr, flag);
 
     return true;
 }
@@ -106,6 +111,7 @@ bool paging_free_user_page_frame(struct PageDirectory *page_dir, void *virtual_a
     if (frame_index == 0 || frame_index >= PAGE_FRAME_MAX_COUNT) return false;
 
     page_manager_state.page_frame_map[frame_index] = false;
+    page_manager_state.free_page_frame_count++;
     page_dir->table[page_dir_index].flag.present_bit = false;
     page_dir->table[page_dir_index].lower_address = 0;
 
@@ -113,4 +119,3 @@ bool paging_free_user_page_frame(struct PageDirectory *page_dir, void *virtual_a
     
     return true;
 }
-

@@ -43,3 +43,136 @@ void *memmove(void *dest, const void *src, size_t n) {
 
     return dest;
 }
+
+char* strcpy(char *dest, const char *src) {
+    char *d = dest;
+    while ((*d++ = *src++) != '\0');
+    return dest;
+}
+
+int strcmp(const char *s1, const char *s2) {
+    while (*s1 && (*s1 == *s2)) {
+        s1++;
+        s2++;
+    }
+    return (unsigned char)*s1 - (unsigned char)*s2;
+}
+
+size_t strlen(const char *str) {
+    const char *s = str;
+    while (*s) s++;
+    return s - str;
+}
+
+char* strcat(char *dest, const char *src) {
+    char *d = dest;
+    while (*d) d++;
+    while ((*d++ = *src++) != '\0');
+    return dest;
+}
+
+int strncmp(const char *s1, const char *s2, size_t n) {
+    while (n-- && *s1 && (*s1 == *s2)) {
+        s1++;
+        s2++;
+    }
+    return (n == (size_t)-1) ? 0 : (unsigned char)*s1 - (unsigned char)*s2;
+}
+
+char* strchr(const char *str, int c) {
+    while (*str) {
+        if (*str == c) return (char*)str;
+        str++;
+    }
+    return NULL;
+}
+
+char* strrchr(const char *str, int c) {
+    char *last = NULL;
+    while (*str) {
+        if (*str == c) last = (char*)str;
+        str++;
+    }
+    return last;
+}
+
+size_t strspn(const char *str, const char *accept) {
+    size_t count = 0;
+    while (*str) {
+        const char *a = accept;
+        while (*a) {
+            if (*str == *a) {
+                break;
+            }
+            a++;
+        }
+        if (*a == '\0') {
+            break;
+        }
+        str++;
+        count++;
+    }
+    return count;
+}
+
+char *strpbrk(const char *str, const char *accept) {
+    while (*str) {
+        const char *a = accept;
+        while (*a) {
+            if (*str == *a) {
+                return (char *)str;
+            }
+            a++;
+        }
+        str++;
+    }
+    return NULL;
+}
+
+
+char* strtok(char *str, const char *delim) {
+    static char *last = NULL;
+    if (str == NULL) str = last;
+    str += strspn(str, delim);
+    if (*str == '\0') return NULL;
+
+    char *start = str;
+    str = strpbrk(str, delim);
+    if (str) *str++ = '\0';
+    last = str;
+    return start;
+}
+
+char* itoa(int num, char *str, int base) {
+    int i = 0;
+    bool isNegative = false;
+
+    if (num == 0) {
+        str[i++] = '0';
+        str[i] = '\0';
+        return str;
+    }
+
+    if (num < 0 && base == 10) {
+        isNegative = true;
+        num = -num;
+    }
+
+    while (num != 0) {
+        int rem = num % base;
+        str[i++] = (rem > 9) ? (rem - 10) + 'a' : rem + '0';
+        num = num / base;
+    }
+
+    if (isNegative) str[i++] = '-';
+
+    str[i] = '\0';
+
+    for (int start = 0, end = i - 1; start < end; start++, end--) {
+        char temp = str[start];
+        str[start] = str[end];
+        str[end] = temp;
+    }
+
+    return str;
+}

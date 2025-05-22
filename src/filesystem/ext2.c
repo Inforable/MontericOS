@@ -267,7 +267,7 @@ int8_t read_directory(struct EXT2DriverRequest* request) {
 // Read File
 int8_t read(struct EXT2DriverRequest request) {
     // Validasi request
-    if (!request.buf || request.buffer_size == 0 || request.name_len == 0) {
+    if (/*!request.buf ||*/ request.buffer_size == 0 || request.name_len == 0) {
         return -1; 
     }
 

@@ -26,6 +26,7 @@ uint8_t in(uint16_t port) {
     return result;
 }
 
+// Mengirim data 16-bit ke port I/O
 void out16(uint16_t port, uint16_t data) {
     __asm__(
         "outw %0, %1"
@@ -34,6 +35,7 @@ void out16(uint16_t port, uint16_t data) {
     );
 }
 
+// Membaca data 16-bit dari port I/O
 uint16_t in16(uint16_t port) {
     uint16_t result;
     __asm__ volatile(

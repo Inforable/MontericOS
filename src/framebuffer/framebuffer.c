@@ -17,6 +17,9 @@ void framebuffer_set_cursor(uint8_t r, uint8_t c) {
 	out(CURSOR_PORT_DATA, (uint8_t) (pos & 0xFF));
 	out(CURSOR_PORT_CMD, 0x0E);
 	out(CURSOR_PORT_DATA, (uint8_t) ((pos >> 8) & 0xFF));
+
+    NEWLINE_POS = r;
+    COLUMN = c;
 }
 
 void framebuffer_write(uint8_t row, uint8_t col, char c, uint8_t fg, uint8_t bg) {

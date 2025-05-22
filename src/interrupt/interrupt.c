@@ -94,8 +94,9 @@ void syscall(struct InterruptFrame frame) {
     5. Putchar
     6. Putstring
     7. Activate Keyboard
-    8. CLS
-    10. Change Directory
+    8. Deactivate Keyboard
+    9. Get Entry Name
+    10. CLS
     TODO: more syscall for shell convenience (move cursor, etc)
     */
     switch (frame.cpu.general.eax) {
@@ -136,9 +137,17 @@ void syscall(struct InterruptFrame frame) {
             keyboard_state_activate();
             break;
         case 8:
-            framebuffer_clear();
+            keyboard_state_deactivate();
+            break;
+        case 9:
+            *((char**) frame.cpu.general.ecx) = get_entry_name(
+                (struct EXT2DirectoryEntry*) frame.cpu.general.ebx
+            );
             break;
         case 10:
+            framebuffer_clear();
+            framebuffer_set_cursor(0, 0);
+            break;
             
     }
 }

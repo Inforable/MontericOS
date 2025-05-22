@@ -75,11 +75,13 @@ user-shell:
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/stdlib/stdio.c -o stdio.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/command.c -o command.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/cd.c -o cd.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/ls.c -o ls.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/clear.c -o clear.o
 	@$(LIN) -T $(SOURCE_FOLDER)/user/user-linker.ld -melf_i386 --oformat=binary \
-		crt0.o user-shell.o string.o stdio.o command.o cd.o -o $(OUTPUT_FOLDER)/shell
+		crt0.o user-shell.o string.o stdio.o command.o cd.o ls.o clear.o -o $(OUTPUT_FOLDER)/shell
 	@echo Linking object shell object files and generate flat binary...
 	@$(LIN) -T $(SOURCE_FOLDER)/user/user-linker.ld -melf_i386 --oformat=elf32-i386 \
-		crt0.o user-shell.o string.o stdio.o command.o cd.o -o $(OUTPUT_FOLDER)/shell_elf
+		crt0.o user-shell.o string.o stdio.o command.o cd.o ls.o clear.o -o $(OUTPUT_FOLDER)/shell_elf
 	@echo Linking object shell object files and generate ELF32 for debugging...
 	@size --target=binary $(OUTPUT_FOLDER)/shell
 	@rm -f *.o

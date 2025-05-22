@@ -115,6 +115,15 @@ void process_command(char cmd_line[]) {
             fputs(error_msg, stderr);
         }
     }
+
+    else if (argc > 0 && strcmp(argv[0], "mkdir") == 0) {
+        // Process the cd command
+        if (cmd_mkdir(argc - 1, &argv[1]) != 0) {
+            char error_msg[26] = "Failed to make directory\n";
+            fputs(error_msg, stderr);
+        }
+    }
+
     else {
         // Default echo for unrecognized commands
         char echo[] = "Command: ";

@@ -353,8 +353,8 @@ uint32_t allocate_node(void) {
 
         // Mencari bit kosong pada inode bitmap
         for (uint32_t j = 0; j < inodes_this_group; j++) {
-            uint32_t byte_index = i / 8;
-            uint32_t bit_index = i % 8;
+            uint32_t byte_index = j / 8;
+            uint32_t bit_index = j % 8;
 
             if ((temporaryBuf.buf[byte_index] & (1 << bit_index)) == 0) {
                 // Menandai bit inode ini sudah dipakai
@@ -367,12 +367,12 @@ uint32_t allocate_node(void) {
                 // Update free inode count di bgdt
                 bgdt.table[i].bg_free_inodes_count--;
                 memset(&temporaryBuf, 0, BLOCK_SIZE);
-                memcmp(temporaryBuf.buf, &bgdt, sizeof(bgdt));
+                memcpy(temporaryBuf.buf, &bgdt, sizeof(bgdt));
                 write_blocks(&temporaryBuf, 2, 1);
 
                 // Update free inode count di superblock
                 memset(&temporaryBuf, 0, BLOCK_SIZE);
-                memcmp(temporaryBuf.buf, &superblock, sizeof(superblock));
+                memcpy(temporaryBuf.buf, &superblock, sizeof(superblock));
                 write_blocks(&temporaryBuf, 1, 1);
 
                 return inode_global_num;

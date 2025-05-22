@@ -8,10 +8,6 @@
 #include "header/stdlib/stdio.h"
 
 #define MAX_ARGS 16
-#define MAX_LINE_LENGTH 256
-
-extern uint32_t current_dir_inode;  // Start at root
-extern char current_path[256];
 
 // Built-in command signature: argc/argv as in main()
 typedef int (*cmd_fn)(int argc, char **argv);
@@ -52,9 +48,7 @@ int cmd_mv(int argc, char **argv);
 //               └─ implement helper find_in_dir(start,name)
 int cmd_find(int argc, char **argv);
 
-void parse_line(char* line, char** argv, int* argc);
-
-void get_line(char* buffer, int max_length);
+int cmd_clear(int argc, char **argv);
 
 void process_command(char cmd_line[]);
 

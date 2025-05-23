@@ -97,6 +97,8 @@ void syscall(struct InterruptFrame frame) {
     8. Deactivate Keyboard
     9. Get Entry Name
     10. CLS
+    11. Get Directory Entry
+    12. List Directory
     TODO: more syscall for shell convenience (move cursor, etc)
     */
     switch (frame.cpu.general.eax) {
@@ -148,51 +150,62 @@ void syscall(struct InterruptFrame frame) {
             framebuffer_clear();
             framebuffer_set_cursor(0, 0);
             break;
-        case 11: // GET_DIRECTORY_ENTRY
-        {
-            struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
-            int8_t result = 2; // Default: not found
-            
-            // Read parent directory inode
-            struct EXT2Inode dir_inode;
-            read_inode(req->parent_inode, &dir_inode);
-            
-            // Make sure it's a directory
-            if (dir_inode.i_mode != EXT2_S_IFDIR) {
-                result = 1; // Not a directory
-            } else {
-                // Read directory block
-                struct BlockBuffer dir_block;
-                read_blocks(&dir_block, dir_inode.i_block[0], 1);
+        case 11:
+            {
+                struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
+                int8_t result = 2; // g ketemu
+                struct EXT2Inode dir_inode;
+                read_inode(req->parent_inode, &dir_inode);
                 
-                // Search for matching entry
-                uint32_t offset = 0;
-                while (offset < BLOCK_SIZE) {
-                    struct EXT2DirectoryEntry* entry = (struct EXT2DirectoryEntry*)(dir_block.buf + offset);
-                    if (entry->inode == 0) break;
-                    
-                    // Get name of this entry
-                    char* entry_name = get_entry_name(entry);
-                    
-                    // Check if this is the entry we're looking for
-                    if (entry->name_len == req->name_len && 
-                        memcmp(entry_name, req->name, req->name_len) == 0) {
-                        // Found it! Copy to user's buffer
-                        // IMPORTANT: Copy the ENTIRE entry structure
-                        memcpy(req->buf, entry, sizeof(struct EXT2DirectoryEntry));
-                        result = 0; // Success
-                        break;
+                if ((dir_inode.i_mode & 0xF000) != EXT2_S_IFDIR) {
+                    result = 1; // Bukan direktori
+                } else {
+                    struct BlockBuffer dir_block;
+                    read_blocks(&dir_block, dir_inode.i_block[0], 1);
+
+                    uint32_t offset = 0;
+                    while (offset < BLOCK_SIZE) {
+                        struct EXT2DirectoryEntry* entry = (struct EXT2DirectoryEntry*)(dir_block.buf + offset);
+                        if (entry->inode == 0) break;
+
+                        char* entry_name = get_entry_name(entry);
+                        
+                        if (entry->name_len == req->name_len && 
+                            memcmp(entry_name, req->name, req->name_len) == 0) {
+                            memcpy(req->buf, entry, sizeof(struct EXT2DirectoryEntry));
+                            result = 0; // Success
+                            break;
+                        }
+                        offset += entry->rec_len;
+                        if (entry->rec_len == 0) break;
                     }
-                    
-                    // Move to next entry
-                    offset += entry->rec_len;
-                    if (entry->rec_len == 0) break; // Prevent infinite loop
                 }
+                *((int8_t*) frame.cpu.general.ecx) = result;
             }
-            
-            // Return result code
-            *((int8_t*) frame.cpu.general.ecx) = result;
-        }
-        break;
+            break;
+        case 12:
+            {
+                struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
+
+                struct EXT2Inode dir_inode;
+                read_inode(req->parent_inode, &dir_inode);
+                
+                if ((dir_inode.i_mode & EXT2_S_IFDIR) == 0) {
+                    *((int8_t*) frame.cpu.general.ecx) = 1; // Bukan direktori woii
+                    break;
+                }
+                
+                struct BlockBuffer block_buf;
+                read_blocks(&block_buf, dir_inode.i_block[0], 1);
+                uint32_t copy_size = BLOCK_SIZE;
+                if (req->buffer_size < BLOCK_SIZE) {
+                    copy_size = req->buffer_size;
+                }
+                
+                memcpy(req->buf, block_buf.buf, copy_size);
+                
+                *((int8_t*) frame.cpu.general.ecx) = 0;
+            }
+            break;
     }
 }

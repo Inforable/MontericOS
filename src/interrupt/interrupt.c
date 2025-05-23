@@ -150,10 +150,47 @@ void syscall(struct InterruptFrame frame) {
             break;
         case 11: // GET_DIRECTORY_ENTRY
         {
-            int8_t result = get_directory_entry(
-                (struct EXT2DriverRequest*) frame.cpu.general.ebx, 
-                (struct EXT2DirectoryEntry*) ((struct EXT2DriverRequest*)frame.cpu.general.ebx)->buf
-            );
+            struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
+            int8_t result = 2; // Default: not found
+            
+            // Read parent directory inode
+            struct EXT2Inode dir_inode;
+            read_inode(req->parent_inode, &dir_inode);
+            
+            // Make sure it's a directory
+            if (dir_inode.i_mode != EXT2_S_IFDIR) {
+                result = 1; // Not a directory
+            } else {
+                // Read directory block
+                struct BlockBuffer dir_block;
+                read_blocks(&dir_block, dir_inode.i_block[0], 1);
+                
+                // Search for matching entry
+                uint32_t offset = 0;
+                while (offset < BLOCK_SIZE) {
+                    struct EXT2DirectoryEntry* entry = (struct EXT2DirectoryEntry*)(dir_block.buf + offset);
+                    if (entry->inode == 0) break;
+                    
+                    // Get name of this entry
+                    char* entry_name = get_entry_name(entry);
+                    
+                    // Check if this is the entry we're looking for
+                    if (entry->name_len == req->name_len && 
+                        memcmp(entry_name, req->name, req->name_len) == 0) {
+                        // Found it! Copy to user's buffer
+                        // IMPORTANT: Copy the ENTIRE entry structure
+                        memcpy(req->buf, entry, sizeof(struct EXT2DirectoryEntry));
+                        result = 0; // Success
+                        break;
+                    }
+                    
+                    // Move to next entry
+                    offset += entry->rec_len;
+                    if (entry->rec_len == 0) break; // Prevent infinite loop
+                }
+            }
+            
+            // Return result code
             *((int8_t*) frame.cpu.general.ecx) = result;
         }
         break;

@@ -7,61 +7,51 @@ int cmd_cd(int argc, char **argv) {
         fputs("cd: usage: cd <directory>\n", stderr);
         return 1;
     }
-    if (strcmp(argv[0], ".") == 0 || argc == 0) {
+    if (argc == 0) {
         state.current_dir_inode = ROOT_INODE; // Root directory
         strcpy(state.path_to_print, "/");
         return 0;
+    } 
+    else if (strcmp(argv[0], ".") == 0){
+        return 0; // diem
     }
 
-    if (strcmp(argv[0], "..") == 0) {
+    else if (strcmp(argv[0], "..") == 0) {
         if (state.current_dir_inode == ROOT_INODE) {
             return 0; // Already at root
         }
-
-        struct BlockBuffer buf;
-        struct EXT2DriverRequest req = {
-            .buf            = &buf,
-            .buffer_size    = sizeof(buf),
+        
+        // Look for ".." entry in current directory
+        struct EXT2DirectoryEntry entry_info;
+        struct EXT2DriverRequest info_req = {
+            .buf            = &entry_info,
+            .buffer_size    = sizeof(entry_info), 
             .parent_inode   = state.current_dir_inode,
-            .name           = ".",
-            .name_len       = 1,
+            .name           = "..",
+            .name_len       = 2
         };
 
-        // Replace direct call with syscall
+        // Get the parent directory entry
         int8_t result;
-        syscall(1, (uint32_t)&req, (uint32_t)&result, 0);
+        syscall(11, (uint32_t)&info_req, (uint32_t)&result, 0);
         
-        if (result != 0) {
-            set_text_color(stderr, BIOS_RED);
-            fputs("Error reading state.current directory\n", stderr);
-            return 1;
-        }
-
-        // Find .. entry using filesystem buffer operations
-        uint32_t offset = 0;
-        while (offset < BLOCK_SIZE) {
-            struct EXT2DirectoryEntry* entry = (struct EXT2DirectoryEntry*)((uint8_t*)buf.buf + offset);
-            char* entry_name = (char*)((uint8_t*)entry + sizeof(struct EXT2DirectoryEntry));
-
-            if (entry->name_len == 2 && entry_name[0] == '.' && entry_name[1] == '.') {
-                state.current_dir_inode = entry->inode;
-
-                char* last_slash = strrchr(state.path_to_print, '/');
-                if (last_slash != state.path_to_print) {
-                    *last_slash = '\0'; // Truncate at last slash
-                } else {
-                    state.path_to_print[1] = '\0'; // Keep root slash
-                }
-
-                return 0;
+        if (result == 0) {
+            // Success - update current directory to parent
+            state.current_dir_inode = entry_info.inode;
+            
+            // Update path by removing the last directory component
+            char* last_slash = strrchr(state.path_to_print, '/');
+            if (last_slash != state.path_to_print) {
+                *last_slash = '\0'; // Truncate at last slash
+            } else {
+                state.path_to_print[1] = '\0'; // Keep root slash
             }
-
-            offset += entry->rec_len;
-            if (entry->rec_len == 0) break; // No infinite loop
+            
+            return 0;
         }
-
+        
         set_text_color(stderr, BIOS_RED);
-        fputs("Could not find parent directory\n", stderr);
+        fputs("cd: Could not find parent directory\n", stderr);
         return 1;
     }
 

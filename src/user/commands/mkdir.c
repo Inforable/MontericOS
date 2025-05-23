@@ -1,0 +1,56 @@
+#include "header/user/command.h"
+#include "header/user/syscall.h"
+
+int cmd_mkdir(int argc, char** argv){
+  if (argc < 1) {
+    set_text_color(stderr, BIOS_RED);
+    fputs("Usage: mkdir <folder_name>\n", stderr);
+    return -1;
+  }
+
+  if (strcmp(argv[0], "..") == 0 
+  || strcmp(argv[0], "/") == 0 
+  || strcmp(argv[0], ".") == 0) {
+    set_text_color(stderr, BIOS_RED);
+    fputs("Name cannot be .., ., or /\n", stderr);
+    return -1;
+  }
+
+  struct BlockBuffer buf;
+  struct EXT2DriverRequest req = {
+    .buf            = &buf,
+    .buffer_size    = sizeof(buf),
+    .parent_inode   = state.current_dir_inode,
+    .name           = argv[0],
+    .name_len       = strlen(argv[0]),
+    .is_directory   = true,
+  };
+
+  int8_t result;
+  syscall(2, (uint32_t)&req, (uint32_t)&result, 0);
+
+  if (result != 0) {
+    if (result == 1) {
+      set_text_color(stderr, BIOS_RED);
+      fputs("mkdir: a folder with a same name has existed: ", stderr);
+    } else if (result == -1) {
+      set_text_color(stderr, BIOS_RED);
+      fputs("mkdir: failed to create directory: ", stderr);
+    } else if (result == 2) {
+      set_text_color(stderr, BIOS_RED);
+      fputs("mkdir: invalid current directory, cannot create: ", stderr);
+    }
+    fputs(argv[0], stderr);
+    fputs("\n", stderr);
+    return 1;
+  }
+
+  if (result == 0) {
+    fputs("mkdir: successfully created: ", stdout);
+    return 0;
+  }
+
+  set_text_color(stderr, BIOS_RED);
+  fputs("mkdir: Internal error in mkdir command\n", stderr);
+  return 1;
+}

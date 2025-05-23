@@ -1,0 +1,61 @@
+#include "header/user/command.h"
+#include "header/user/syscall.h"
+#include "header/stdlib/stdio.h"
+
+/**
+ * @brief Implementasi command "cat" untuk menampilkan isi file
+ *
+ * Fungsi ini membaca dan menampilkan isi dari sebuah file ke layar konsol.
+ * Proses kerjanya:
+ * 1. Memeriksa apakah nama file sudah disediakan oleh user
+ * 2. Menyiapkan request untuk membaca file dari filesystem
+ * 3. Melakukan syscall untuk membaca isi file
+ * 4. Menampilkan isi file atau pesan error jika terjadi kesalahan
+ *
+ * @param argc Jumlah argumen yang diberikan user (tidak termasuk nama command)
+ * @param argv Array of strings yang berisi argumen (argv[0] adalah nama file)
+ *
+ * @return int Status eksekusi command:
+ *         0 = Berhasil menampilkan isi file
+ *         1 = Terjadi error (argumen tidak lengkap atau file tidak ditemukan)
+ */
+int cmd_cat(int argc, char **argv)
+{
+    // Cek apakah user memberikan nama file
+    if (argc < 1)
+    {
+        fputs("Usage: cat <filename>\n", stderr);
+        return 1; // Return error code
+    }
+
+    struct EXT2DriverRequest request;
+    static char buffer[4096]; // Buffer statis untuk menghindari masalah pada stack
+
+    request.buf = buffer;
+    request.buffer_size = sizeof(buffer);
+    request.name = argv[0];
+    request.name_len = strlen(argv[0]);
+    request.parent_inode = current_dir_inode;
+
+    int result = user_read_file(&request);
+
+    if (result == 0)
+    {
+        fputs(buffer, stdout); // Tulis isi file ke layar
+        fputs("\n", stdout);   // Tambahkan newline di akhir untuk readability
+        return 0;              // Return success code
+    }
+    else
+    {
+        if (result == 1)
+            fputs("Error: Bukan file reguler (mungkin sebuah direktori)\n", stderr);
+        else if (result == 2)
+            fputs("Error: File terlalu besar atau tidak ditemukan\n", stderr);
+        else if (result == -1)
+            fputs("Error: Parameter tidak valid atau masalah dengan direktori induk\n", stderr);
+        else
+            fputs("Error: Terjadi kesalahan tidak diketahui saat membaca file\n", stderr);
+
+        return 1; // Return error code
+    }
+}

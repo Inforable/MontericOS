@@ -10,16 +10,17 @@
 #define MAX_ARGS 16
 #define MAX_LINE_LENGTH 256
 
-extern uint32_t current_dir_inode;  // Start at root
+extern uint32_t current_dir_inode; // Start at root
 extern char current_path[256];
 
 // Built-in command signature: argc/argv as in main()
 typedef int (*cmd_fn)(int argc, char **argv);
 
 // One entry per built-in
-struct command {
-    const char *name;   // user-facing command name
-    cmd_fn       func;  // implementation
+struct command
+{
+    const char *name; // user-facing command name
+    cmd_fn func;      // implementation
 };
 
 // --- Prototypes for all built-ins (to be implemented in src/commands/*.c) ---
@@ -52,10 +53,15 @@ int cmd_mv(int argc, char **argv);
 //               └─ implement helper find_in_dir(start,name)
 int cmd_find(int argc, char **argv);
 
-void parse_line(char* line, char** argv, int* argc);
+// File system operations using syscalls
+int user_read_file(struct EXT2DriverRequest *req);
+int user_read_directory(struct EXT2DriverRequest *req);
+int user_write_file(struct EXT2DriverRequest *req);
+int user_delete_file(struct EXT2DriverRequest *req);
 
-void get_line(char* buffer, int max_length);
-
+// Command line parsing
+void parse_line(char *line, char **argv, int *argc);
+void get_line(char *buffer, int max_length);
 void process_command(char cmd_line[]);
 
 extern struct command commands[];

@@ -124,6 +124,14 @@ void process_command(char cmd_line[]) {
         }
     }
 
+    else if (argc > 0 && strcmp(argv[0], "cat") == 0) {
+        // Process the cat command
+        if (cmd_cat(argc - 1, &argv[1]) != 0) {
+            char error_msg[31] = "Failed to display file content\n";
+            fputs(error_msg, stderr);
+        }
+    }
+
     else {
         // Default echo for unrecognized commands
         char echo[] = "Command: ";

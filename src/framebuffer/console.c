@@ -9,7 +9,6 @@ static int line_len[MAX_ROWS];
 static int cur_row, cur_col;
 static int max_written_row = 0; // tracks bottommost written row
 
-// New: a software buffer holding each row’s characters
 static char console_buffer[MAX_ROWS][MAX_COLS];
 
 static void scroll_up(void)

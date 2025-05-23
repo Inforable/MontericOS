@@ -415,10 +415,18 @@ void allocate_node_blocks(void *data, struct EXT2Inode *inode, uint32_t inode_nu
 
             // Tulis data jika ada
             if (data) {
-                uint32_t offset = (blocks_allocated - 1) * BLOCK_SIZE;
-                uint32_t to_write = inode->i_size - offset;
-                if (to_write > BLOCK_SIZE) to_write = BLOCK_SIZE;
-                write_blocks((uint8_t *)data + offset, block_num, 1);
+                uint32_t offset_in_source_data = (blocks_allocated - 1) * BLOCK_SIZE; // Offset di dalam buffer 'data' milik caller
+                uint32_t bytes_to_write_this_block = inode->i_size - offset_in_source_data;
+                if (bytes_to_write_this_block > BLOCK_SIZE) {
+                    bytes_to_write_this_block = BLOCK_SIZE;
+                }
+
+                // Bersihkan buffer global
+                memset(buf.buf, 0, BLOCK_SIZE);
+                // Salin data
+                memcpy(buf.buf, (uint8_t *)data + offset_in_source_data, bytes_to_write_this_block);
+                // Panggil write_blocks dengan pointer ke struct BlockBuffer global
+                write_blocks(&buf, block_num, 1);
             }
         }
     }
@@ -460,24 +468,23 @@ void sync_node(struct EXT2Inode *inode, uint32_t inode_num) {
 }
 
 void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t parent_inode) {
-    uint8_t dir_block[BLOCK_SIZE];
-    memset(dir_block, 0, BLOCK_SIZE);
+    memset(buf.buf, 0, BLOCK_SIZE);
 
-    struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)dir_block;
+    struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)buf.buf;
     entry->inode = inode;
     entry->rec_len = get_entry_record_len(1);
     entry->name_len = 1;
     entry->file_type = EXT2_FT_DIR;
     memcpy(get_entry_name(entry), ".", 1);
 
-    struct EXT2DirectoryEntry *entry2 = (struct EXT2DirectoryEntry *)(dir_block + entry->rec_len);
+    struct EXT2DirectoryEntry *entry2 = (struct EXT2DirectoryEntry *)(buf.buf + entry->rec_len);
     entry2->inode = parent_inode;
     entry2->rec_len = BLOCK_SIZE - entry->rec_len;
     entry2->name_len = 2;
     entry2->file_type = EXT2_FT_DIR;
     memcpy(get_entry_name(entry2), "..", 2);
 
-    write_blocks(dir_block, node->i_block[0], 1);
+    write_blocks(&buf, node->i_block[0], 1);
 }
 
 

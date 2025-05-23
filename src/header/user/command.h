@@ -52,6 +52,8 @@ int cmd_clear(int argc, char **argv);
 
 void process_command(char cmd_line[]);
 
+int process_path_components(char *path);
+
 extern struct command commands[];
 
 #endif // COMMAND_H

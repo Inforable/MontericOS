@@ -415,10 +415,18 @@ void allocate_node_blocks(void *data, struct EXT2Inode *inode, uint32_t inode_nu
 
             // Tulis data jika ada
             if (data) {
-                uint32_t offset = (blocks_allocated - 1) * BLOCK_SIZE;
-                uint32_t to_write = inode->i_size - offset;
-                if (to_write > BLOCK_SIZE) to_write = BLOCK_SIZE;
-                write_blocks((uint8_t *)data + offset, block_num, 1);
+                uint32_t offset_in_source_data = (blocks_allocated - 1) * BLOCK_SIZE; // Offset di dalam buffer 'data' milik caller
+                uint32_t bytes_to_write_this_block = inode->i_size - offset_in_source_data;
+                if (bytes_to_write_this_block > BLOCK_SIZE) {
+                    bytes_to_write_this_block = BLOCK_SIZE;
+                }
+
+                // Bersihkan buffer global
+                memset(buf.buf, 0, BLOCK_SIZE);
+                // Salin data
+                memcpy(buf.buf, (uint8_t *)data + offset_in_source_data, bytes_to_write_this_block);
+                // Panggil write_blocks dengan pointer ke struct BlockBuffer global
+                write_blocks(&buf, block_num, 1);
             }
         }
     }
@@ -460,32 +468,34 @@ void sync_node(struct EXT2Inode *inode, uint32_t inode_num) {
 }
 
 void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t parent_inode) {
-    uint8_t dir_block[BLOCK_SIZE];
-    memset(dir_block, 0, BLOCK_SIZE);
+    memset(buf.buf, 0, BLOCK_SIZE);
 
-    struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)dir_block;
+    struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)buf.buf;
     entry->inode = inode;
     entry->rec_len = get_entry_record_len(1);
     entry->name_len = 1;
     entry->file_type = EXT2_FT_DIR;
     memcpy(get_entry_name(entry), ".", 1);
 
-    struct EXT2DirectoryEntry *entry2 = (struct EXT2DirectoryEntry *)(dir_block + entry->rec_len);
+    struct EXT2DirectoryEntry *entry2 = (struct EXT2DirectoryEntry *)(buf.buf + entry->rec_len);
     entry2->inode = parent_inode;
     entry2->rec_len = BLOCK_SIZE - entry->rec_len;
     entry2->name_len = 2;
     entry2->file_type = EXT2_FT_DIR;
     memcpy(get_entry_name(entry2), "..", 2);
 
-    write_blocks(dir_block, node->i_block[0], 1);
+    write_blocks(&buf, node->i_block[0], 1);
 }
 
 
-// write file/folder
 int8_t write(struct EXT2DriverRequest *request) {
     // Validasi request
     if (!request || !request->name || request->name_len == 0 || !request->buf) {
         return -1; // invalid request;
+    }
+
+    if (!request->is_directory && request->buffer_size > 0 && !request->buf) {
+        return -1; // buffer untuk file tidak ada
     }
 
     // Validasi parent inode
@@ -500,6 +510,7 @@ int8_t write(struct EXT2DriverRequest *request) {
     }
 
     // Mengecek apakah entry dengan nama sama sudah ada atau belum
+    // Note: ini read sama read_directory akan memberikan return error jika request->buf == NULL atau saat request->buffer_size = 0
     int8_t exists = read_directory(request);
     if (exists == 0) {
         return 1; // Sudah ada entry dengan nama sama
@@ -518,6 +529,7 @@ int8_t write(struct EXT2DriverRequest *request) {
 
     // Membaca inode baru yang dialokasikan
     struct EXT2Inode new_inode;
+    memset(&new_inode, 0, sizeof(struct EXT2Inode));
     read_inode(new_inode_num, &new_inode);
 
     // Set mode dan ukuran inode sesuai file/direktori
@@ -528,14 +540,25 @@ int8_t write(struct EXT2DriverRequest *request) {
 
         // Alokasi block dan inisialisasi isi direktori
         allocate_node_blocks(NULL, &new_inode, new_inode_num);
+        if (new_inode.i_block[0] == 0) { // Gagal alokasi blok
+            // TODO : Implementasi dealokasi inode
+            return -1; // Gagal alokasi blok untuk direktori
+        }
         init_directory_table(&new_inode, new_inode_num, request->parent_inode);
     } else {
         new_inode.i_mode = EXT2_S_IFREG;
         new_inode.i_size = request->buffer_size;
         new_inode.i_blocks = (request->buffer_size + BLOCK_SIZE - 1) /BLOCK_SIZE;
 
-        // Alokasi block
-        allocate_node_blocks(request->buf, &new_inode, new_inode_num);
+        if (new_inode.i_size == 0) {
+            new_inode.i_blocks = 0; // File kosong tidak memakai blok data
+        } else {
+            new_inode.i_blocks = (new_inode.i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
+        }
+
+        if (new_inode.i_blocks > 0) {
+            allocate_node_blocks(request->buf, &new_inode, new_inode_num);
+        }
     }
 
     // Sinkronisasi inode baru ke disk
@@ -557,17 +580,20 @@ int8_t write(struct EXT2DriverRequest *request) {
         offset += entry->rec_len;
     }
 
-    // Menghitung panjang entry baru dengan pembulatan ke 4 byte boundary
-    uint16_t new_entry_len = sizeof(struct EXT2DirectoryEntry) + request->name_len;
-    if (new_entry_len % 4 != 0) {
-        new_entry_len += 4 - (new_entry_len % 4);
+    uint16_t new_entry_len = get_entry_record_len(request->name_len);
+
+    uint16_t original_rec_len = entry->rec_len; // Ini yang recordnya masih nyisa banyak
+    uint16_t actual_entry_len = get_entry_record_len(entry->name_len); // Ini size aslinya
+
+    if (original_rec_len < actual_entry_len + new_entry_len){
+        return 3; // Penuh
     }
 
-    uint16_t remaining = entry->rec_len - new_entry_len;
-    entry->rec_len = new_entry_len;
+    uint16_t remaining = original_rec_len - actual_entry_len;
+    entry->rec_len = actual_entry_len;
 
     // Membuat entry baru setelah entry terakhir
-    struct EXT2DirectoryEntry *new_entry = (struct EXT2DirectoryEntry *)(dir_buf.buf + offset + new_entry_len);
+    struct EXT2DirectoryEntry *new_entry = (struct EXT2DirectoryEntry *)(dir_buf.buf + offset + actual_entry_len);
 
     // Set isi entry baru
     new_entry->inode = new_inode_num;
@@ -578,8 +604,6 @@ int8_t write(struct EXT2DriverRequest *request) {
     memcpy((uint8_t *)new_entry + sizeof(struct EXT2DirectoryEntry), request->name, request->name_len);
 
     write_blocks(&dir_buf, parent_inode.i_block[0], 1);
-
-    parent_inode.i_size += new_entry_len;
 
     // Sinkronisasi inode direktori induk ke disk
     sync_node(&parent_inode, request->parent_inode);

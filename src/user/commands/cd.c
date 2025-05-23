@@ -13,13 +13,10 @@ int cmd_cd(int argc, char **argv) {
         return 0;
     }
 
-    // Check for absolute path
     if (argv[0][0] == '/') {
-        // Absolute path - start from root
         state.current_dir_inode = ROOT_INODE;
         strcpy(state.path_to_print, "/");
-        
-        // Skip leading slash
+
         if (strlen(argv[0]) > 1) {
             return process_path_components(argv[0] + 1);
         }
@@ -32,22 +29,20 @@ int cmd_cd(int argc, char **argv) {
 
 // Helper function to process path components
 int process_path_components(char *path) {
-    char path_copy[256];
+    char path_copy[MAX_LINE_LENGTH];
     strcpy(path_copy, path);
     
     char *component = strtok(path_copy, "/");
     while (component != NULL) {
-        // Process this path component
         if (strcmp(component, ".") == 0) {
-            // Current directory - do nothing
+            // standar lah cd ke sendiri
         } 
         else if (strcmp(component, "..") == 0) {
-            // Parent directory
             if (state.current_dir_inode == ROOT_INODE) {
-                // Already at root, do nothing
+                // Skip aja udh root
             }
             else {
-                // Look for ".." entry
+                // Cari ..
                 struct EXT2DirectoryEntry entry_info;
                 struct EXT2DriverRequest info_req = {
                     .buf = &entry_info,

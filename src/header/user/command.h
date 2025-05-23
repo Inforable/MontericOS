@@ -13,9 +13,10 @@
 typedef int (*cmd_fn)(int argc, char **argv);
 
 // One entry per built-in
-struct command {
-    const char *name;   // user-facing command name
-    cmd_fn       func;  // implementation
+struct command
+{
+    const char *name; // user-facing command name
+    cmd_fn func;      // implementation
 };
 
 // --- Prototypes for all built-ins (to be implemented in src/commands/*.c) ---

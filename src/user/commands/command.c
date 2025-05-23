@@ -15,14 +15,15 @@ void process_command(char cmd_line[]) {
     }
 
     // Check if the command is "cd" and call cmd_cd
-    if (argc > 0 && strcmp(argv[0], "cd") == 0) {
-        // Process the cd command
-        if (cmd_cd(argc - 1, &argv[1]) != 0) {
-            char error_msg[28] = "Failed to change directory\n";
-            fputs(error_msg, stderr);
-        }
-    }
-    else if (argc > 0 && strcmp(argv[0], "ls") == 0) {
+    // if (argc > 0 && strcmp(argv[0], "cd") == 0) {
+    //     // Process the cd command
+    //     if (cmd_cd(argc - 1, &argv[1]) != 0) {
+    //         char error_msg[28] = "Failed to change directory\n";
+    //         fputs(error_msg, stderr);
+    //     }
+    // }
+    //else 
+    if (argc > 0 && strcmp(argv[0], "ls") == 0) {
         if (cmd_ls(argc - 1, &argv[1]) != 0) {
             char error_msg[28] = "Failed to list directory\n";
             fputs(error_msg, stderr);
@@ -35,6 +36,14 @@ void process_command(char cmd_line[]) {
         // Process the cd command
         if (cmd_mkdir(argc - 1, &argv[1]) != 0) {
             char error_msg[26] = "Failed to make directory\n";
+            fputs(error_msg, stderr);
+        }
+    }
+
+    else if (argc > 0 && strcmp(argv[0], "cat") == 0) {
+        // Process the cat command
+        if (cmd_cat(argc - 1, &argv[1]) != 0) {
+            char error_msg[31] = "Failed to display file content\n";
             fputs(error_msg, stderr);
         }
     }

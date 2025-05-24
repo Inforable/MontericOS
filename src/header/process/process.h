@@ -45,7 +45,7 @@
 #define PROCESS_CREATE_FAIL_NOT_ENOUGH_MEMORY    3
 #define PROCESS_CREATE_FAIL_FS_READ_FAILURE      4
 
-typedef enum PROCESS_STATE {
+enum PROCESS_STATE {
     Active,
     Inactive,
     Waiting,

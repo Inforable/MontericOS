@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include "../stdlib/string.h"
 
-
 /* -- IF2130 File System constants -- */
 #define BOOT_SECTOR 0 // legacy from FAT32 filesystem IF2130 OS
 #define DISK_SPACE 4194304u // 4MB disk space (because our disk or storage.bin is 4MB)
@@ -43,6 +42,12 @@
 #define EXT2_FT_REG_FILE 1 // Regular File
 #define EXT2_FT_DIR 2 // Directory
 #define EXT2_FT_NEXT 3 // Character Special File
+
+#define EXT2_NDIR_BLOCKS 12
+#define EXT2_IND_BLOCK   12
+#define EXT2_DIND_BLOCK  13
+#define EXT2_TIND_BLOCK  14
+#define NUM_POINTERS_PER_BLOCK (BLOCK_SIZE / sizeof(uint32_t))
 
 /**
  * EXT2DriverRequest
@@ -253,14 +258,6 @@ struct EXT2DirectoryEntry *get_next_directory_entry(struct EXT2DirectoryEntry *e
  */
 uint16_t get_entry_record_len(uint8_t name_len);
 
-/**
- * get the offset of the first child of the directory
- * @param ptr the buffer that contains the directory table
- * @return the offset of the first child of the directory
- */
-uint32_t get_dir_first_child_offset(void *ptr);
-
-
 /* =================== MAIN FUNCTION OF EXT32 FILESYSTEM ============================*/
 
 /**
@@ -278,6 +275,13 @@ uint32_t inode_to_bgd(uint32_t inode);
 uint32_t inode_to_local(uint32_t inode);
 
 /**
+ * @brief get the inode entry from the inode number
+ * @param inode 1 to INODES_PER_GROUP * GROUP_COUNT
+ * @param inode buffer entry
+ */
+void read_inode(uint32_t inode_num, struct EXT2Inode *inode_out);
+
+/**
  * @brief create a new directory using given node
  * first item of directory table is its node location (name will be .)
  * second item of directory is its parent location (name will be ..)
@@ -286,6 +290,89 @@ uint32_t inode_to_local(uint32_t inode);
  * @param parent_inode inode of parent directory (if root directory, the parent is itself)
  */
 void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t parent_inode);
+
+/**
+ * @brief updates value of bitmap
+ * @param bitmap pointer to bitmap
+ * @param local_block local id block of bgd
+ */
+void write_to_bitmap(struct BlockBuffer *bitmap, uint32_t local_block);
+
+/**
+ * @brief updates value of bitmap
+ * @param bitmap pointer to bitmap
+ * @param local_block local id block of bgd
+ */
+void mark_block_free(struct BlockBuffer *bitmap, uint32_t local_block);
+
+/**
+ * @brief updates value of bitmap
+ * @param bitmap pointer to inode bitmap
+ * @param local_inode local inode of bitmap
+ */
+void mark_inode_free(struct BlockBuffer *bitmap, uint32_t local_inode);
+
+
+/**
+ * @brief checks if directory exists
+ * @param inode inode of the directory
+ */
+bool if_dir_exist(uint32_t inode);
+
+/**
+ * @brief search inside a block
+ * @param 
+ * @return inode number
+ */
+uint32_t search_entries_in_block(
+    struct BlockBuffer *data_block, 
+    struct EXT2DriverRequest* request, 
+    bool *is_valid_file
+);
+
+/**
+ * @brief returns inode number of entry
+ * @param request the file to be searched
+ * @param is_valid_file if it's a file or not
+ * @return the inode of the file entry, Error Code: 0 not found
+ */
+uint32_t find_entry_inode(struct EXT2DriverRequest* request, bool *is_valid_file);
+
+
+/**
+ * @brief returns inode number of entry
+ * @param parent_inode inode of the parent directory
+ * @param fileEntry the directory entry of the file
+ * @return Error Code: 0 entry succesfully added - 1 entry was not added
+ */
+uint8_t write_to_dir_table(uint32_t parent_inode, struct EXT2DirectoryEntry* fileEntry, const char* new_entry_name );
+
+/**
+ * @brief deletes a directory entry
+ * @param parent_inode inode of the parent directory
+ * @param entry_inode inode of the entry to be deleted
+ * @return Error Code: 0 entry succesfully added - 1 entry was not added
+ */
+uint8_t delete_dir_entry(uint32_t parent_inode, uint32_t entry_inode_to_delete);
+
+/**
+ * @brief update node with new block entry, also writes to memory
+ * @param node pointer of node
+ * @param block_idx the block idx to be assigned to node->block
+ * @return 0 if success, -1 if failed
+ */
+int8_t update_node_directory(struct EXT2Inode *node, uint32_t block_idx);
+
+/**
+ * @brief creates a directory entry
+ * @param inode inode number of file entry
+ * @param name_len the name length of the file entry
+ * @param file_type the entry file type
+ * @param name the name of the file entry
+ * @return EXT2DirectoryEntry
+ */
+struct EXT2DirectoryEntry new_entry(uint32_t inode, uint8_t name_len, uint8_t file_type);
+
 /**
  * @brief check whether filesystem signature is missing or not in boot sector
  *
@@ -304,15 +391,6 @@ void create_ext2(void);
  * Else, read and cache super block (located at block 1) and bgd table (located at block 2) into state
  */
 void initialize_filesystem_ext2(void);
-
-/**
- * @brief check whether a directory table has children or not
- * @param inode of a directory table
- * @return true if first_child_entry->inode = 0
- */
-bool is_directory_empty(uint32_t inode);
-
-
 
 /* =============================== CRUD FUNC ======================================== */
 
@@ -353,6 +431,12 @@ int8_t delete(struct EXT2DriverRequest request);
  * @return new inode
  */
 uint32_t allocate_node(void); 
+
+/**
+ * @brief allocate a single block from the disk, also writes the bitmap while at it
+ * @return block id
+ */
+uint32_t allocate_block();
 
 /**
  * @brief deallocate node from the disk, will also deallocate its used blocks
@@ -399,5 +483,9 @@ void allocate_node_blocks(void *ptr, struct EXT2Inode *node, uint32_t prefered_b
  */
 void sync_node(struct EXT2Inode *node, uint32_t inode);
 
-void read_inode(uint32_t inode_num, struct EXT2Inode *inode_out);
+/**
+ * @brief update bgdt and sb to the disk
+ */
+void sync_sb_bgdt();
+
 #endif

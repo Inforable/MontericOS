@@ -9,6 +9,7 @@
 #include "header/driver/disk.h"
 #include "header/filesystem/ext2.h"
 #include "header/memory/paging.h"
+#include "header/process/process.h"
 
 #define FRAMEBUFFER_WIDTH 80
 
@@ -141,9 +142,6 @@ void kernel_setup(void) {
     initialize_filesystem_ext2();
     gdt_install_tss();
     set_tss_register();
-    
-    // PHASE 1: Create and map page frames before loading
-    paging_allocate_user_page_frame(&_paging_kernel_page_directory, (uint8_t*) 0);
 
     
     // Read to temporary buffer first
@@ -155,11 +153,11 @@ void kernel_setup(void) {
         .name_len              = 5,
     };
     
-    read(request);
-    
     // Set TSS $esp pointer and jump to shell only after complete setup
     set_tss_kernel_current_stack();
-    kernel_execute_user_program((uint8_t*) 0);
+    process_create_user_process(request);
+    paging_use_page_directory(_process_list[0].context.page_directory_virtual_addr);
+    kernel_execute_user_program((void*) 0x0);
 }
 
 // ini kernel_setup ext2 read testing and write testing

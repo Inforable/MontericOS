@@ -977,7 +977,7 @@ int8_t read_directory(struct EXT2DriverRequest* request) {
 // Read File
 int8_t read(struct EXT2DriverRequest request) {
     // 1. Validasi parameter request dasar
-    if (!request.buf || request.name == NULL || request.name_len == 0 || request.parent_inode == 0) {
+    if (/*!request.buf || */request.name == NULL || request.name_len == 0 || request.parent_inode == 0) {
         return -1; // Invalid request parameters
     }
 

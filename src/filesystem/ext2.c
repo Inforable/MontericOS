@@ -1150,10 +1150,10 @@ int8_t write(struct EXT2DriverRequest *request) {
     if (!if_dir_exist(request->parent_inode)) return -2;
 
     // 3. Mengecek apakah entry dengan nama sama sudah ada atau belum
-    // bool is_valid_file = true;
-	// uint32_t inode_req = find_entry_inode(request, &is_valid_file);
+    bool is_valid_file = true;
+	uint32_t inode_req = find_entry_inode(request, &is_valid_file);
 
-	// if (inode_req == 0) return 1;
+	if (inode_req != 0) return 1;
 
     // 4. Alokasi inode baru
     uint32_t new_inode_num = allocate_node();

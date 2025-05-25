@@ -15,6 +15,15 @@ int cmd_mkdir(int argc, char** argv){
     fputs("Name cannot be .., ., or /\n", stderr);
     return -1;
   }
+  
+  char c;
+  for (int i = 0; (c = argv[0][i]) != '\0'; i++){
+    if (c == '\\' || c == '/'){
+      set_text_color(stderr, BIOS_RED);
+      fputs("Name cannot contain \\ or /\n", stderr);
+      return -1;
+    }
+  }
 
   struct BlockBuffer buf;
   struct EXT2DriverRequest req = {

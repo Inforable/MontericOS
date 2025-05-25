@@ -49,13 +49,13 @@ int cmd_cat(int argc, char **argv)
     else
     {
         if (result == 1)
-            fputs("Error: Bukan file reguler (mungkin sebuah direktori)\n", stderr);
+            fputs("Error: Not a regular file (possibly a directory)\n", stderr);
         else if (result == 2)
-            fputs("Error: File terlalu besar atau tidak ditemukan\n", stderr);
+            fputs("Error: File too large or not found\n", stderr);
         else if (result == -1)
-            fputs("Error: Parameter tidak valid atau masalah dengan direktori induk\n", stderr);
+            fputs("Error: Invalid parameters or issues with parent directory\n", stderr);
         else
-            fputs("Error: Terjadi kesalahan tidak diketahui saat membaca file\n", stderr);
+            fputs("Error: Unknown error occurred while reading file\n", stderr);
 
         return 1; // Return error code
     }

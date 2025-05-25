@@ -146,7 +146,7 @@ bool if_dir_exist(uint32_t inode){
 	struct EXT2Inode* inode_table_ptr = (struct EXT2Inode*) inode_table.buf;
 	inode_table_ptr += i_t_inode_entry;
 
-	return (inode_table_ptr->i_mode == EXT2_S_IFDIR);
+	return ((inode_table_ptr->i_mode & 0xF000) == EXT2_S_IFDIR);
 }
 
 /**

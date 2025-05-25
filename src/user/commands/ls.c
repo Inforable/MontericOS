@@ -25,7 +25,8 @@ int cmd_ls(int argc, char **argv) {
         .parent_inode = state.current_dir_inode,
         .name = path,
         .name_len = strlen(path),
-        .buffer_size = sizeof(dir_inode)
+        .buffer_size = sizeof(dir_inode),
+        .is_directory = true
     };
     
     int8_t result;

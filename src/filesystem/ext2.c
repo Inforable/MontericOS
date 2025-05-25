@@ -1176,7 +1176,8 @@ int8_t write(struct EXT2DriverRequest *request) {
         // Untuk direktori baru, data awal (NULL) tidak relevan, tapi fungsi butuh param.
         allocate_node_blocks(NULL, &new_inode_content, inode_to_bgd(new_inode_num)); 
         if (new_inode_content.i_block[0] == 0) {
-            // TODO: Implementasi dealokasi inode_num (deallocate_node(new_inode_num));
+            // Dealokasi node (karena gagal)
+            deallocate_node(new_inode_num);
             return -1; 
         }
         init_directory_table(&new_inode_content, new_inode_num, request->parent_inode);
@@ -1192,7 +1193,7 @@ int8_t write(struct EXT2DriverRequest *request) {
 
         if (new_inode_content.i_blocks > 0 && request->buffer_size > 0) {
             uint32_t preferred_bgd_for_data = 0; // Default ke grup 0
-            // Logika Anda untuk mencari prefered_bgd bisa ditempatkan di sini jika diperlukan
+            // Logika untuk mencari prefered_bgd bisa ditempatkan di sini jika diperlukan
             // uint32_t max_free = 0;
             // for(uint32_t i = 0; i < GROUPS_COUNT; i++){
             //   if(max_free < bgdt.table[i].bg_free_blocks_count){
@@ -1245,8 +1246,8 @@ int8_t write(struct EXT2DriverRequest *request) {
         // Alokasikan blok data baru untuk direktori parent
         uint32_t new_data_block_for_parent = allocate_block();
         if (new_data_block_for_parent == 0) {
-            // GAGAL: Tidak bisa alokasi blok baru untuk parent.
-            // TODO: Dealokasi new_inode_num dan blok-blok datanya.
+            deallocate_single_block(new_data_block_for_parent);
+            deallocate_node(new_inode_num);
             return -1; 
         }
 
@@ -1255,7 +1256,8 @@ int8_t write(struct EXT2DriverRequest *request) {
         // oleh fungsi lain, tapi untuk penambahan blok, kita bisa gunakan yang sudah ada.
         if (update_node_directory(&parent_inode_data, new_data_block_for_parent) == -1) {
             // GAGAL: Tidak bisa update peta blok parent.
-            // TODO: Dealokasi new_inode_num, blok datanya, dan new_data_block_for_parent.
+            deallocate_single_block(new_data_block_for_parent);
+            deallocate_node(new_inode_num);
             return -1;
         }
         // Update i_size parent jika perlu (update_node_directory mungkin sudah handle i_blocks)
@@ -1280,7 +1282,7 @@ int8_t write(struct EXT2DriverRequest *request) {
         return 0; // Sukses
     } else {
         // Error lain dari write_to_dir_table (misalnya parent bukan dir, dll.)
-        // TODO: Dealokasi new_inode_num dan blok-blok datanya.
+        deallocate_node(new_inode_num);
         return -1; // Atau return kode error spesifik dari write_to_parent_result
     }
 }
@@ -1427,7 +1429,7 @@ void deallocate_node(uint32_t inode){
 	superblock.s_free_inodes_count += 1;
 
 	// deallocate blocks
-	deallocate_blocks(inode_entry.i_block,15);
+	deallocate_blocks(inode_entry.i_block, EXT2_N_BLOCKS);
 
 	// inode bitmap rewrite
 	struct BlockBuffer inode_bitmap;
@@ -1504,6 +1506,17 @@ uint32_t deallocate_block(uint32_t *locations, uint32_t blocks, struct BlockBuff
 
 	return *last_bgd;
 };
+
+// Helper function to deallocate a single block
+void deallocate_single_block(uint32_t block_num) {
+    if (block_num == 0) return;
+    
+    uint32_t last_bgd = 0;
+    struct BlockBuffer bitmap;
+    memset(bitmap.buf, 0x0, sizeof(bitmap));
+    
+    deallocate_block(&block_num, 1, &bitmap, 0, &last_bgd, false);
+}
 
 void allocate_node_blocks(void *ptr, struct EXT2Inode *node, uint32_t prefered_bgd){
 	uint8_t* data_ptr = (uint8_t*)ptr;

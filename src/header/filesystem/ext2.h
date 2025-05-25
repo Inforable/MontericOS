@@ -47,6 +47,7 @@
 #define EXT2_IND_BLOCK   12
 #define EXT2_DIND_BLOCK  13
 #define EXT2_TIND_BLOCK  14
+#define EXT2_N_BLOCKS  15
 #define NUM_POINTERS_PER_BLOCK (BLOCK_SIZE / sizeof(uint32_t))
 
 /**
@@ -463,6 +464,12 @@ void deallocate_blocks(void *loc, uint32_t blocks);
  * @return new last bgd
  */
 uint32_t deallocate_block(uint32_t *locations, uint32_t blocks, struct BlockBuffer *bitmap, uint32_t depth, uint32_t *last_bgd, bool bgd_loaded);
+
+/**
+ * @brief wrapper to deallocate_block for a single deallocation block
+ * @param block_num the block which want to be deallocated
+ */
+void deallocate_single_block(uint32_t block_num);
 
 /**
  * @brief write node->block in the given node, will allocate

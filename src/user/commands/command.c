@@ -38,6 +38,7 @@ void process_command(char cmd_line[]) {
     }
     
     // Command not found
+    set_text_color(stdout, BIOS_WHITE);
     fputs("Unknown command: ", stdout);
     fputs(argv[0], stdout);
     fputs("\nType 'help' for a list of commands.\n", stdout);

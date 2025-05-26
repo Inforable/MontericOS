@@ -1,10 +1,11 @@
 #include "header/stdlib/stdio.h"
 #include "header/stdlib/string.h"
 #include "header/user/syscall.h"
+#include "header/user/colors.h"
 
 // Actual definitions
-FILE _stdout = {1, 0xF};
-FILE _stderr = {2, 0xC};
+FILE _stdout = {1, BIOS_WHITE};
+FILE _stderr = {2, BIOS_LIGHT_RED};
 FILE* stdout = &_stdout;
 FILE* stderr = &_stderr;
 

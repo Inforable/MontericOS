@@ -10,6 +10,7 @@
 #include "header/filesystem/ext2.h"
 #include "header/memory/paging.h"
 #include "header/process/process.h"
+#include "header/process/scheduler.h"
 
 #define FRAMEBUFFER_WIDTH 80
 
@@ -158,6 +159,8 @@ void kernel_setup(void) {
     process_create_user_process(request);
     paging_use_page_directory(_process_list[0].context.page_directory_virtual_addr);
     kernel_execute_user_program((void*) 0x0);
+    // scheduler_init();
+    // scheduler_switch_to_next_process();
 }
 
 // ini kernel_setup ext2 read testing and write testing

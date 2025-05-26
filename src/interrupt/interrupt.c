@@ -4,6 +4,8 @@
 #include "header/driver/keyboard.h"
 #include "header/text/framebuffer.h"
 #include "header/filesystem/ext2.h"
+#include "header/process/process.h"
+#include "header/process/scheduler.h"
 
 void io_wait(void)
 {
@@ -55,6 +57,16 @@ void main_interrupt_handler(struct InterruptFrame frame)
         break;
     case IRQ_KEYBOARD + PIC1_OFFSET: // 0x21 - IRQ1: Keyboard
         keyboard_isr();
+        break;
+    case IRQ_TIMER + PIC1_OFFSET: // 0x20 - IRQ0: Timer
+        struct Context ctx;
+        ctx.cpu = frame.cpu;
+        ctx.eflags = frame.int_stack.eflags;
+        ctx.eip = frame.int_stack.eip;
+        ctx.page_directory_virtual_addr = process_get_current_running_pcb_pointer()->context.page_directory_virtual_addr;
+        scheduler_save_context_to_current_running_pcb(ctx);
+        pic_ack(IRQ_TIMER);
+        scheduler_switch_to_next_process();
         break;
     case 0x30:
         syscall(frame);

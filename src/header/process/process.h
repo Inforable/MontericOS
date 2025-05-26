@@ -54,7 +54,7 @@ enum PROCESS_STATE {
 extern struct ProcessState {
     uint32_t active_process_count;
     uint32_t last_pid;
-} process_state;
+} process_manager_state;
 
 struct Context {
     struct CPURegister cpu;

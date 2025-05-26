@@ -118,10 +118,10 @@ void syscall(struct InterruptFrame frame) {
             );
             break;
         case 3:
-            // *((int8_t*) frame.cpu.general.ecx) = delete(
-            //     *(struct EXT2DriverRequest*) frame.cpu.general.ebx
-            // );
-            // break;
+            *((int8_t*) frame.cpu.general.ecx) = delete(
+                *(struct EXT2DriverRequest*) frame.cpu.general.ebx
+            );
+            break;
         case 4:
             get_keyboard_buffer((char*) frame.cpu.general.ebx);
             break;

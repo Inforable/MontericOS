@@ -1,6 +1,16 @@
 #include "header/user/command.h"
 #include "header/user/syscall.h"
 
+struct command commands[] = {
+    {"cd", cmd_cd, "Change current working directory", "cd <directory>"},
+    {"ls", cmd_ls, "List entries in current directory", "ls [-a] [directory]"},
+    {"mkdir", cmd_mkdir, "Create a new directory", "mkdir <directory_name>"},
+    {"cat", cmd_cat, "Display file content", "cat <file_name>"},
+    {"clear", cmd_clear, "Clear the console screen", "clear"},
+    {"help", cmd_help, "Display help information for commands", "help [command_name]"},
+    {NULL, NULL, NULL, NULL}
+};
+
 // Basic command processor
 // Command processor function to process built-in commands like cd
 void process_command(char cmd_line[]) {
@@ -14,45 +24,21 @@ void process_command(char cmd_line[]) {
         token = strtok(NULL, " ");
     }
 
-    //Check if the command is "cd" and call cmd_cd
-    if (argc > 0 && strcmp(argv[0], "cd") == 0) {
-        // Process the cd command
-        if (cmd_cd(argc - 1, &argv[1]) != 0) {
-            char error_msg[28] = "Failed to change directory\n";
-            fputs(error_msg, stderr);
+    if (argc == 0) return;
+    
+    // Find and execute the command
+    struct command *cmd = commands;
+    while (cmd->name != NULL) {
+        if (strcmp(cmd->name, argv[0]) == 0) {
+            // Command found, execute it
+            cmd->func(argc - 1, &argv[1]);
+            return;
         }
+        cmd++;
     }
-    else 
-    if (argc > 0 && strcmp(argv[0], "ls") == 0) {
-        if (cmd_ls(argc - 1, &argv[1]) != 0) {
-            char error_msg[28] = "Failed to list directory\n";
-            fputs(error_msg, stderr);
-        }
-    }
-    else if (argc > 0 && strcmp(argv[0], "clear") == 0) {
-        cmd_clear(argc - 1, &argv[1]);
-    }
-    else if (argc > 0 && strcmp(argv[0], "mkdir") == 0) {
-        // Process the cd command
-        if (cmd_mkdir(argc - 1, &argv[1]) != 0) {
-            char error_msg[26] = "Failed to make directory\n";
-            fputs(error_msg, stderr);
-        }
-    }
-
-    else if (argc > 0 && strcmp(argv[0], "cat") == 0) {
-        // Process the cat command
-        if (cmd_cat(argc - 1, &argv[1]) != 0) {
-            char error_msg[31] = "Failed to display file content\n";
-            fputs(error_msg, stderr);
-        }
-    }
-
-    else {
-        // Default echo for unrecognized commands
-        char echo[] = "Command: ";
-        fputs(echo, stdout);
-        fputs(cmd_line, stdout);
-        fputs("\n", stdout);
-    }
+    
+    // Command not found
+    fputs("Unknown command: ", stdout);
+    fputs(argv[0], stdout);
+    fputs("\nType 'help' for a list of commands.\n", stdout);
 }

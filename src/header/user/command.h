@@ -17,6 +17,8 @@ struct command
 {
     const char *name; // user-facing command name
     cmd_fn func;      // implementation
+    const char *description;
+    const char *usage;
 };
 
 // --- Prototypes for all built-ins (to be implemented in src/commands/*.c) ---
@@ -50,6 +52,8 @@ int cmd_mv(int argc, char **argv);
 int cmd_find(int argc, char **argv);
 
 int cmd_clear(int argc, char **argv);
+
+int cmd_help(int argc, char **argv);
 
 void process_command(char cmd_line[]);
 

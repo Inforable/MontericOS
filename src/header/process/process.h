@@ -46,8 +46,8 @@
 #define PROCESS_CREATE_FAIL_FS_READ_FAILURE      4
 
 enum PROCESS_STATE {
-    Active,
     Inactive,
+    Active,
     Waiting,
 };
 

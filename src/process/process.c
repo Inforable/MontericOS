@@ -18,7 +18,7 @@ uint32_t process_generate_new_pid(void) {
 }
 
 int32_t process_list_get_inactive_index() {
-    for (int i = 0; i < PROCESS_CREATE_SUCCESS; ++i){
+    for (int i = 0; i < PROCESS_COUNT_MAX; ++i){
         if(_process_list[i].metadata.state == Inactive) return i;
     }
     return -1;

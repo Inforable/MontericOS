@@ -12,6 +12,8 @@
 #define FRAMEBUFFER_WIDTH   80
 #define FRAMEBUFFER_HEIGHT  25
 
+#define SCROLL_BUFFER_LINES 128
+
 /**
  * Terminal framebuffer
  * Resolution: 80x25
@@ -19,6 +21,8 @@
  * - Even number memory: Character, 8-bit
  * - Odd number memory:  Character color lower 4-bit, Background color upper 4-bit
 */
+
+void framebuffer_scroll_up(void);
 
 /**
  * Set framebuffer character and color with corresponding parameter values.

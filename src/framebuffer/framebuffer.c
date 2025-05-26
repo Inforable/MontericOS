@@ -9,6 +9,28 @@ uint8_t NEWLINE_POS = 0;
 uint8_t COLUMN = 0;
 uint8_t COL_TABLE[25];
 
+static char scroll_buffer[SCROLL_BUFFER_LINES][FRAMEBUFFER_WIDTH]; // 2 bytes per character (char + color)
+//static int scroll_offset = 0;
+static int first_buffer_line = 0;
+
+void framebuffer_scroll_up(void) {
+    volatile uint16_t* fb = (volatile uint16_t*) FRAMEBUFFER_MEMORY_OFFSET;
+    for (int x = 0; x < FRAMEBUFFER_WIDTH; ++x) {
+        char c = (char)(fb[x] & 0xFF); // Get character
+        scroll_buffer[first_buffer_line][x] = c; // Store character in scroll buffer
+    }
+    first_buffer_line = (first_buffer_line + 1) % SCROLL_BUFFER_LINES; // Update first buffer line index
+    
+    for (int y = 0; y < FRAMEBUFFER_HEIGHT - 1; ++y) {
+        for (int x = 0; x < FRAMEBUFFER_WIDTH; ++x) {
+            fb[y * FRAMEBUFFER_WIDTH + x] = fb[(y + 1) * FRAMEBUFFER_WIDTH + x]; // Shift up
+        }
+    }
+    for (int x = 0; x < FRAMEBUFFER_WIDTH; ++x) {
+        fb[(FRAMEBUFFER_HEIGHT - 1) * FRAMEBUFFER_WIDTH + x] = ' ' | (0x07 << 8);
+    }
+}  
+
 // https://wiki.osdev.org/Text_Mode_Cursor#Without_the_BIOS
 void framebuffer_set_cursor(uint8_t r, uint8_t c) {
     uint16_t pos = r * 80 + c;
@@ -47,7 +69,11 @@ void putc(char c, uint32_t color) {
         case '\n':
             NEWLINE_POS++;
             COLUMN = 0;
-            framebuffer_set_cursor(NEWLINE_POS, COLUMN);
+            if (NEWLINE_POS >= FRAMEBUFFER_HEIGHT) {
+                framebuffer_scroll_up();
+                NEWLINE_POS = FRAMEBUFFER_HEIGHT - 1; // Reset to last line after scroll
+            }
+            // framebuffer_set_cursor(NEWLINE_POS, COLUMN);
             break;
         case '\b':
             if (COLUMN > 0) {
@@ -56,30 +82,37 @@ void putc(char c, uint32_t color) {
                 NEWLINE_POS--;
                 COLUMN = 79;
             }
-            framebuffer_set_cursor(NEWLINE_POS, COLUMN);
+            // framebuffer_set_cursor(NEWLINE_POS, COLUMN);
             framebuffer_write(NEWLINE_POS, COLUMN, ' ', color, 0);
             break;
         case '\t':
-            for (int i = 0; i < 4; i++) {
-                if (COLUMN >= 80) {
-                    COLUMN = 0;
-                    NEWLINE_POS++;
+            COLUMN = (COLUMN + 4) & ~3; // Tab to next multiple of 4
+            if (COLUMN >= FRAMEBUFFER_WIDTH) {
+                COLUMN = 0;
+                NEWLINE_POS++;
+
+                if (NEWLINE_POS >= FRAMEBUFFER_HEIGHT) {
+                    framebuffer_scroll_up();
+                    NEWLINE_POS = FRAMEBUFFER_HEIGHT - 1; // Reset to last line after scroll
                 }
-                framebuffer_write(NEWLINE_POS, COLUMN++, ' ', color, 0);
             }
-            framebuffer_set_cursor(NEWLINE_POS, COLUMN);
             break;
         case '\0':
             return;
         default:
-            if (COLUMN >= 80) {
+            framebuffer_write(NEWLINE_POS, COLUMN++, c, color, 0);
+            if (COLUMN >= FRAMEBUFFER_WIDTH) {
                 COLUMN = 0;
                 NEWLINE_POS++;
+
+                if(NEWLINE_POS >= FRAMEBUFFER_HEIGHT) {
+                    framebuffer_scroll_up();
+                    NEWLINE_POS = FRAMEBUFFER_HEIGHT - 1; // Reset to last line after scroll
+                }
             }
-            framebuffer_write(NEWLINE_POS, COLUMN++, c, color, 0);
-            framebuffer_set_cursor(NEWLINE_POS, COLUMN);
             break;
     }
+    framebuffer_set_cursor(NEWLINE_POS, COLUMN);
 }
 
 

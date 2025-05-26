@@ -15,6 +15,15 @@ int cmd_mkdir(int argc, char** argv){
     fputs("Name cannot be .., ., or /\n", stderr);
     return -1;
   }
+  
+  char c;
+  for (int i = 0; (c = argv[0][i]) != '\0'; i++){
+    if (c == '\\' || c == '/'){
+      set_text_color(stderr, BIOS_RED);
+      fputs("Name cannot contain \\ or /\n", stderr);
+      return -1;
+    }
+  }
 
   struct BlockBuffer buf;
   struct EXT2DriverRequest req = {
@@ -27,13 +36,20 @@ int cmd_mkdir(int argc, char** argv){
   };
 
   int8_t result;
+  syscall(1, (uint32_t)&req, (uint32_t)&result, 0); // baca dulu cek ada ato kaga
+
+  if (result == 0) {
+    set_text_color(stderr, BIOS_RED);
+    fputs("mkdir: a folder with a same name has existed: ", stderr);
+    fputs(argv[0], stderr);
+    fputs("\n", stderr);
+    return 1;
+  }
+
   syscall(2, (uint32_t)&req, (uint32_t)&result, 0);
 
   if (result != 0) {
-    if (result == 1) {
-      set_text_color(stderr, BIOS_RED);
-      fputs("mkdir: a folder with a same name has existed: ", stderr);
-    } else if (result == -1) {
+    if (result == -1) {
       set_text_color(stderr, BIOS_RED);
       fputs("mkdir: failed to create directory: ", stderr);
     } else if (result == 2) {
@@ -46,7 +62,6 @@ int cmd_mkdir(int argc, char** argv){
   }
 
   if (result == 0) {
-    fputs("mkdir: successfully created: ", stdout);
     return 0;
   }
 

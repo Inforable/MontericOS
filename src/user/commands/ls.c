@@ -25,14 +25,16 @@ int cmd_ls(int argc, char **argv) {
         .parent_inode = state.current_dir_inode,
         .name = path,
         .name_len = strlen(path),
-        .buffer_size = sizeof(dir_inode)
+        .buffer_size = sizeof(dir_inode),
+        .is_directory = true
     };
     
     int8_t result;
     syscall(1, (uint32_t)&dot_req, (uint32_t)&result, 0);
     
     if (result != 0) {
-        syscall(6, (uint32_t)"Error accessing directory\n", 26, BIOS_RED);
+        set_text_color(stderr, BIOS_RED);
+        fputs("Error accessing directory\n", stderr);
         return 1;
     }
 
@@ -47,7 +49,8 @@ int cmd_ls(int argc, char **argv) {
     syscall(12, (uint32_t)&list_req, (uint32_t)&result, 0);
 
     if (result != 0) {
-        syscall(6, (uint32_t)"Error reading directory\n", 24, BIOS_RED);
+        set_text_color(stderr, BIOS_RED);
+        fputs("Error reading directory\n", stderr);
         return 1;
     }
     
@@ -75,19 +78,20 @@ int cmd_ls(int argc, char **argv) {
             color = COLOR_FILE;
         }
         
-        syscall(6, (uint32_t)name, entry->name_len, color);
-        syscall(6, (uint32_t)"  ", 2, BIOS_WHITE);
+        set_text_color(stdout, color);
+        fputs(name, stdout);
+        fputs("  ", stdout);
         
         entries_shown++;
         if (entries_shown % 5 == 0) {
-            syscall(6, (uint32_t)"\n", 1, BIOS_WHITE);
+            fputs("\n", stdout);
         }
         
         offset += entry->rec_len;
     }
     
     if (entries_shown % 5 != 0) {
-        syscall(6, (uint32_t)"\n", 1, BIOS_WHITE);
+        fputs("\n", stdout);
     }
     
     return 0;

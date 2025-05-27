@@ -58,7 +58,7 @@ bool get_user_confirmation(const char *message)
   fputs(message, stdout);
   fputs(" (y/N): ", stdout);
   char response;
-  syscall(SYS_GET_KEYBOARD, (uint32_t)&response, 1, 0);
+  syscall(SYS_GET_KEYBOARD, (uint32_t)&response, 0, 0);
 
   return (response == 'y' || response == 'Y');
 }

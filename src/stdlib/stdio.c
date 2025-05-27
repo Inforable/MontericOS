@@ -43,6 +43,6 @@ char getchar(void)
 {
     char c;
     // Use syscall 4 for keyboard input
-    syscall(SYS_GET_KEYBOARD, (uint32_t)&c, 1, 0);
+    syscall(SYS_GET_KEYBOARD, (uint32_t)&c, 0, 0);
     return c;
 }

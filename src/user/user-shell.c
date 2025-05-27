@@ -104,7 +104,7 @@ int main(void)
     while (true)
     {
         char c;
-        syscall(SYS_GET_KEYBOARD, (uint32_t)&c, 1, 0);
+        syscall(SYS_GET_KEYBOARD, (uint32_t)&c, 0, 0);
 
         if (c == '\n')
         {

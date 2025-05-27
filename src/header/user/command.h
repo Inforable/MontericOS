@@ -59,6 +59,13 @@ void process_command(char cmd_line[]);
 
 int process_path_components(char *path);
 
+/**
+ * @brief Normalizes file paths by handling multiple slashes and trailing slashes
+ * @param path Path to normalize
+ * @return Pointer to the normalized path (same buffer as input)
+ */
+char* normalize_path(char* path);
+
 extern struct command commands[];
 
 #endif // COMMAND_H

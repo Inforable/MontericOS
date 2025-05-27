@@ -10,15 +10,16 @@ struct ShellState state = {
     .hostname = "montericOS@2025",
     .colon = ":",
     .shell = "$ ",
-    .hostname_len = 15,  // Length of "montericOS@2025"
-    .colon_len = 1,      // Length of ":"
-    .shell_len = 2,      // Length of "$ "
+    .hostname_len = 15, // Length of "montericOS@2025"
+    .colon_len = 1,     // Length of ":"
+    .shell_len = 2,     // Length of "$ "
     .prompt_size = 0,
-    .current_dir_inode = ROOT_INODE,  // Root inode is 2
-    .path_to_print = "/"     // Start at root directory
+    .current_dir_inode = ROOT_INODE, // Root inode is 2
+    .path_to_print = "/"             // Start at root directory
 };
 
-void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx) {
+void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx)
+{
     __asm__ volatile("mov %0, %%ebx" : /* <Empty> */ : "r"(ebx));
     __asm__ volatile("mov %0, %%ecx" : /* <Empty> */ : "r"(ecx));
     __asm__ volatile("mov %0, %%edx" : /* <Empty> */ : "r"(edx));
@@ -27,61 +28,70 @@ void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx) {
 }
 
 // Helper function to display prompt using fields from state
-void display_prompt(void) {
-    syscall(6, (uint32_t)state.hostname, state.hostname_len, BIOS_LIGHT_MAGENTA);
-    syscall(6, (uint32_t)state.colon, state.colon_len, BIOS_LIGHT_GREEN);
-    syscall(6, (uint32_t)state.path_to_print, strlen(state.path_to_print), BIOS_LIGHT_CYAN);
-    syscall(6, (uint32_t)state.shell, state.shell_len, BIOS_LIGHT_GREEN);
+void display_prompt(void)
+{
+    syscall(SYS_PUTSTRING, (uint32_t)state.hostname, state.hostname_len, BIOS_LIGHT_MAGENTA);
+    syscall(SYS_PUTSTRING, (uint32_t)state.colon, state.colon_len, BIOS_LIGHT_GREEN);
+    syscall(SYS_PUTSTRING, (uint32_t)state.path_to_print, strlen(state.path_to_print), BIOS_LIGHT_CYAN);
+    syscall(SYS_PUTSTRING, (uint32_t)state.shell, state.shell_len, BIOS_LIGHT_GREEN);
 }
 
 // Helper function to clear command buffer
-void clear_command(void) {
+void clear_command(void)
+{
     state.prompt_size = 0;
     memset(state.prompt_val, 0, MAX_LINE_LENGTH);
 }
 
-int main(void) {
+int main(void)
+{
     // Display initial prompt
     display_prompt();
-    
-    // Enable keyboard input
-    syscall(7, 0, 0, 0);
 
-    while (true) {
+    // Enable keyboard input
+    syscall(SYS_ACTIVATE_KEYBOARD, 0, 0, 0);
+
+    while (true)
+    {
         char c;
-        syscall(4, (uint32_t)&c, 1, 0);
-        
-        if (c == '\n') {
+        syscall(SYS_GET_KEYBOARD, (uint32_t)&c, 1, 0);
+
+        if (c == '\n')
+        {
             // Terminate command string
             state.prompt_val[state.prompt_size] = '\0';
 
             // Process the command
-            syscall(5, (uint32_t)'\n', BIOS_WHITE, 0);
+            syscall(SYS_PUTCHAR, (uint32_t)'\n', BIOS_WHITE, 0);
             process_command(state.prompt_val);
-            
+
             // Reset for next command
             clear_command();
 
             // Show prompt again
             display_prompt();
-        } 
-        else if (c == '\b') {
+        }
+        else if (c == '\b')
+        {
             // Handle backspace
-            if (state.prompt_size > 0) {
+            if (state.prompt_size > 0)
+            {
                 state.prompt_size--;
                 char bs_seq[] = "\b \b";
-                syscall(6, (uint32_t)bs_seq, 3, BIOS_WHITE);
+                syscall(SYS_PUTSTRING, (uint32_t)bs_seq, 3, BIOS_WHITE);
             }
-        } 
-        else if (c != 0) {
+        }
+        else if (c != 0)
+        {
             // Echo character and add to buffer
-            syscall(6, (uint32_t)&c, 1, BIOS_WHITE);
-            
-            if (state.prompt_size < MAX_LINE_LENGTH - 1) {
+            syscall(SYS_PUTSTRING, (uint32_t)&c, 1, BIOS_WHITE);
+
+            if (state.prompt_size < MAX_LINE_LENGTH - 1)
+            {
                 state.prompt_val[state.prompt_size++] = c;
             }
         }
     }
-    
+
     return 0;
 }

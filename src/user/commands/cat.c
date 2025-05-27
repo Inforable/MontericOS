@@ -38,13 +38,14 @@ int cmd_cat(int argc, char **argv)
     request.parent_inode = state.current_dir_inode;
 
     int8_t result;
-    syscall(0, (uint32_t)&request, (uint32_t)&result, 0);
+    syscall(SYS_READ, (uint32_t)&request, (uint32_t)&result, 0);
 
     if (result == 0)
     {
-        fputs(buffer, stdout); // Tulis isi file ke layar
-        fputs("\n", stdout);   // Tambahkan newline di akhir untuk readability
-        return 0;              // Return success code
+        set_text_color(stdout, BIOS_WHITE); // Set warna teks ke putih
+        fputs(buffer, stdout);              // Tulis isi file ke layar
+        fputs("\n", stdout);                // Tambahkan newline di akhir untuk readability
+        return 0;                           // Return success code
     }
     else
     {

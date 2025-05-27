@@ -7,11 +7,50 @@ struct command commands[] = {
     {"mkdir", cmd_mkdir, "Create a new directory", "mkdir <directory_name>"},
     {"cat", cmd_cat, "Display file content", "cat <file_name>"},
     {"find", cmd_find, "Search for files/directories by name", "find <name>"},
-    {"mv", cmd_mv, "Move or rename files/directories", "mv <source> <destination>"},
+    // {"mv", cmd_mv, "Move or rename files/directories", "mv <source> <destination>"},
     {"clear", cmd_clear, "Clear the console screen", "clear"},
+    {"cp", cmd_cp, "Copy files or folders", "cp [-i/r/v] <source> <dest>"},
     {"help", cmd_help, "Display help information for commands", "help [command_name]"},
     {NULL, NULL, NULL, NULL}
 };
+
+/**
+ * @brief Normalizes file paths by handling multiple slashes and trailing slashes
+ * @param path Path to normalize
+ * @return Pointer to the normalized path (same buffer as input)
+ */
+char* normalize_path(char* path) {
+    if (!path || !*path) return path;
+    
+    // Handle multiple consecutive slashes
+    char* read = path;
+    char* write = path;
+    bool last_was_slash = false;
+    
+    while (*read) {
+        if (*read == '/') {
+            if (!last_was_slash) {
+                *write++ = *read;
+            }
+            last_was_slash = true;
+        } else {
+            *write++ = *read;
+            last_was_slash = false;
+        }
+        read++;
+    }
+    
+    // Null-terminate the string
+    *write = '\0';
+    
+    // Remove trailing slash, but keep "/" as is
+    size_t len = strlen(path);
+    if (len > 1 && path[len-1] == '/') {
+        path[len-1] = '\0';
+    }
+    
+    return path;
+}
 
 // Basic command processor
 // Command processor function to process built-in commands like cd

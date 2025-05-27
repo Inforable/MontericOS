@@ -1,49 +1,59 @@
 #include "header/user/command.h"
 #include "header/user/syscall.h"
 #include "header/stdlib/string.h"
+#include "header/stdlib/stdio.h"
 
-int cmd_exec(int argc, char** argv) {
+int cmd_kill(int argc, char** argv) {
     if (argc < 1) {
-        puts("Usage: exec <program_name>");
-        return;
+        fputs("Usage: kill <pid>\n", stderr);
+        return 1;
     }
     
-    char* program_name = argv[0];
+    char* pid_str = argv[0];
     
-    // Read executable file from filesystem
-    struct EXT2DriverRequest request = {0};
-    static char file_buffer[32768]; // 32KB buffer for executable
-    int8_t read_result;
+    // Convert string to integer (simple atoi implementation)
+    uint32_t pid = 0;
+    bool valid_number = true;
     
-    request.inode = ROOT_INODE;
-    request.name = program_name;
-    request.name_len = strlen(program_name);
-    request.buf = file_buffer;
-    request.buffer_size = sizeof(file_buffer);
-    
-    // Try to read the file
-    syscall(SYS_READ, (uint32_t)&request, (uint32_t)&read_result, 0);
-    
-    if (read_result != 0) {
-        puts("Error: Cannot read executable file");
-        return -1;
+    // Check if string is empty
+    if (pid_str[0] == '\0') {
+        fputs("Error: PID cannot be empty\n", stderr);
+        return 1;
     }
     
-    // Create process using the loaded executable
-    static struct EXT2DriverRequest create_request;
-    create_request.name = program_name;
-    create_request.name_len = strlen(program_name);
-    create_request.buf = file_buffer;
-    create_request.buffer_size = request.buffer_size;
+    // Convert string to number
+    for (int i = 0; pid_str[i] != '\0'; i++) {
+        if (pid_str[i] >= '0' && pid_str[i] <= '9') {
+            pid = pid * 10 + (pid_str[i] - '0');
+        } else {
+            valid_number = false;
+            break;
+        }
+    }
     
-    int8_t create_result;
-    syscall(SYS_CREATE, (uint32_t)&create_request, (uint32_t)&create_result, 0);
+    if (!valid_number) {
+        fputs("Error: Invalid PID format. PID must be a number\n", stderr);
+        return 1;
+    }
     
-    if (create_result == 0) {
-        puts("Process created successfully");
+    if (pid == 0) {
+        fputs("Error: Cannot kill PID 0 (invalid PID)\n", stderr);
+        return 1;
+    }
+    
+    // Terminate the process using SYS_TERMINATE syscall
+    int8_t result;
+    syscall(SYS_TERMINATE, pid, (uint32_t)&result, 0);
+    
+    if (result == 0) {
+        fputs("Process ", stdout);
+        fputs((char*)pid, stdout);
+        fputs("terminated successfully\n", stdout); 
         return 0;
     } else {
-        puts("Error: Failed to create process");
+        fputs("Error: Failed to terminate process ", stderr);
+        fputs((char*)pid, stderr);
+        fputs("(PID not found or access denied)\n", stderr);
         return 1;
     }
 }

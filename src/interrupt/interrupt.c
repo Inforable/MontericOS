@@ -1,6 +1,7 @@
 #include "header/cpu/interrupt.h"
 #include "header/cpu/portio.h"
 #include "header/cpu/gdt.h"
+#include "header/driver/cmos.h"
 #include "header/driver/keyboard.h"
 #include "header/text/framebuffer.h"
 #include "header/filesystem/ext2.h"
@@ -258,5 +259,21 @@ void syscall(struct InterruptFrame frame) {
         //         *((int8_t*) frame.cpu.general.ecx) = result;
         //         break;
         //     }
+        // Tambahkan di syscall handler:
+        case SYS_GET_TIME:
+            {
+                struct CMOSTime* time_buffer = (struct CMOSTime*)frame.cpu.general.ebx;
+                cmos_get_time(time_buffer);
+                *((int8_t*)frame.cpu.general.ecx) = 0; // Success
+                break;
+            }
+
+        case SYS_GET_DATE:
+            {
+                struct CMOSDate* date_buffer = (struct CMOSDate*)frame.cpu.general.ebx;
+                cmos_get_date(date_buffer);
+                *((int8_t*)frame.cpu.general.ecx) = 0; // Success
+                break;
+            }
     }
 }

@@ -5,6 +5,11 @@
 #include "header/user/command.h"
 #include "header/user/syscall.h"
 
+struct CMOSTime;
+
+struct CMOSDate;
+
+
 // Global shell state
 struct ShellState state = {
     .hostname = "montericOS@2025",

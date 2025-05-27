@@ -4,8 +4,8 @@
 
 int cmd_exec(int argc, char** argv) {
     if (argc < 1) {
-        puts("Usage: exec <program_name>");
-        return;
+        fputs("Usage: exec <program_name>", stderr);
+        return 1;
     }
     
     char* program_name = argv[0];
@@ -15,7 +15,7 @@ int cmd_exec(int argc, char** argv) {
     static char file_buffer[32768]; // 32KB buffer for executable
     int8_t read_result;
     
-    request.inode = ROOT_INODE;
+    request.parent_inode = state.current_dir_inode;
     request.name = program_name;
     request.name_len = strlen(program_name);
     request.buf = file_buffer;
@@ -25,7 +25,7 @@ int cmd_exec(int argc, char** argv) {
     syscall(SYS_READ, (uint32_t)&request, (uint32_t)&read_result, 0);
     
     if (read_result != 0) {
-        puts("Error: Cannot read executable file");
+        fputs("Error: Cannot read executable file", stderr);
         return -1;
     }
     
@@ -40,10 +40,10 @@ int cmd_exec(int argc, char** argv) {
     syscall(SYS_CREATE, (uint32_t)&create_request, (uint32_t)&create_result, 0);
     
     if (create_result == 0) {
-        puts("Process created successfully");
+        fputs("Process created successfully", stdout);
         return 0;
     } else {
-        puts("Error: Failed to create process");
+        fputs("Error: Failed to create process", stderr);
         return 1;
     }
 }

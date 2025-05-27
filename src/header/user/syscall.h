@@ -25,6 +25,8 @@
 #define SYS_CREATE 61             // Create Process
 #define SYS_TERMINATE 62          // Terminate Process Based on PID
 #define SYS_SHOW 63               // Show Process Information
+#define SYS_GET_TIME 64
+#define SYS_GET_DATE 65
 
 /*!! JANGAN LUPA SAMAIN JUGA DI INTERRUPT.H !!*/
 

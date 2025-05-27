@@ -49,6 +49,7 @@ enum PROCESS_STATE {
     Inactive,
     Active,
     Waiting,
+    Terminated,
 };
 
 extern struct ProcessState {
@@ -68,6 +69,7 @@ struct ProcessControlBlock {
         char process_name[8];
         uint32_t pid;
         enum PROCESS_STATE state;
+        int exit_code;
     } metadata;
 
     struct Context context;

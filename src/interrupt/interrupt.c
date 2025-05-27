@@ -112,6 +112,7 @@ void syscall(struct InterruptFrame frame) {
     #define SYS_GET_DIR_ENTRY 11      // Get Directory Entry
     #define SYS_LIST_DIR 12           // List Directory
     #define SYS_EXIT 60               // Exit Process
+    !! JANGAN LUPA SAMAIN JUGA DI SYSCALL.H !!
     TODO: more syscall for shell convenience (move cursor, etc)
     */
     switch (frame.cpu.general.eax) {
@@ -220,5 +221,17 @@ void syscall(struct InterruptFrame frame) {
                 *((int8_t*) frame.cpu.general.ecx) = 0;
             }
             break;
+        case SYS_EXIT:
+            {
+                int exit_code = (int)cpu.general.ebx; // Exit code dari parameter
+                process_exit(exit_code);
+                
+                // Switch ke proses berikutnya atau kembali ke shell
+                scheduler_switch_to_next_process();
+                
+                // Set return value (tidak akan pernah tercapai untuk proses yang exit)
+                cpu.general.eax = 0;
+                break;
+            }
     }
 }

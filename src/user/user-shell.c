@@ -31,7 +31,7 @@ void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx)
 void display_prompt(void)
 {
     syscall(SYS_PUTSTRING, (uint32_t)state.hostname, state.hostname_len, BIOS_LIGHT_MAGENTA);
-    syscall(SYS_PUTSTRING, (uint32_t)state.colon, state.colon_len, BIOS_LIGHT_GREEN);
+    syscall(SYS_PUTSTRING, (uint32_t)state.colon, state.colon_len, BIOS_LIGHT_GREEN);   
     syscall(SYS_PUTSTRING, (uint32_t)state.path_to_print, strlen(state.path_to_print), BIOS_LIGHT_CYAN);
     syscall(SYS_PUTSTRING, (uint32_t)state.shell, state.shell_len, BIOS_LIGHT_GREEN);
 }
@@ -41,6 +41,11 @@ void clear_command(void)
 {
     state.prompt_size = 0;
     memset(state.prompt_val, 0, MAX_LINE_LENGTH);
+}
+
+void exit(int status) {
+    syscall(SYS_EXIT, status, 0, 0);
+    while(1); // Safety loop (seharusnya tidak pernah tercapai)
 }
 
 int main(void)

@@ -142,3 +142,24 @@ bool process_destroy(uint32_t pid) {
     }
     return false;
 }
+
+void process_exit(int exit_code) {
+    struct ProcessControlBlock* current_pcb = process_get_current_running_pcb_pointer();
+    
+    if (current_pcb != NULL) {
+        // Set process state menjadi terminated
+        current_pcb->metadata.state = Terminated;
+        
+        // Store exit code (optional, untuk debugging/monitoring)
+        current_pcb->metadata.exit_code = exit_code;
+        
+        // Cleanup resources jika diperlukan
+        // - Flush file buffers
+        // - Close open files
+        // - Free allocated memory pages
+        
+        // Reset process control block untuk reuse
+        current_pcb->metadata.pid = 0;
+        current_pcb->metadata.process_name[0] = '\0';
+    }
+}

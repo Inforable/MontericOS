@@ -40,6 +40,7 @@ void scheduler_save_context_to_current_running_pcb(struct Context ctx) {
 }
 
 void scheduler_switch_to_next_process(void) {
+    scheduler_cleanup_terminated_processes(); // Bersihin tiap ganti proses
     /*
     Di sini pakenya round robin 
     tp quantum time nanti dulu
@@ -52,7 +53,8 @@ void scheduler_switch_to_next_process(void) {
     5. kalo gk ketemu ya emang gk ada proses yg jalan -> balik ke shell
     */
     struct ProcessControlBlock* current_running_pcb = process_get_current_running_pcb_pointer();
-    if (current_running_pcb != NULL) current_running_pcb->metadata.state = Waiting; // pause yg skrg
+    if (current_running_pcb != NULL && current_running_pcb->metadata.state != Terminated)
+    current_running_pcb->metadata.state = Waiting; // pause yg skrg
     /* tar contextnya di switch ke mana jir */
     int start_idx = 0;
 
@@ -82,7 +84,29 @@ void scheduler_switch_to_next_process(void) {
         paging_use_page_directory(current_running_pcb->context.page_directory_virtual_addr);
         process_context_switch(current_running_pcb->context);
     } else { // gak ada proses yg jalan balik lagi ke shell
-        paging_use_page_directory(_process_list[next].context.page_directory_virtual_addr); // ganti CR3
-        process_context_switch(_process_list[next].context); // switch context
+        if (current_running_pcb != NULL && current_running_pcb->metadata.state != Terminated) {
+            current_running_pcb->metadata.state = Active;
+            paging_use_page_directory(current_running_pcb->context.page_directory_virtual_addr);
+            process_context_switch(current_running_pcb->context);
+        }
+    }
+}
+
+void scheduler_cleanup_terminated_processes(void) {
+    for (int i = 0; i < PROCESS_COUNT_MAX; ++i) {
+        if (_process_list[i].metadata.state == Terminated) {
+            // Reset PCB untuk reuse
+            _process_list[i].metadata.pid = 0;
+            _process_list[i].metadata.state = Inactive;
+            _process_list[i].metadata.process_name[0] = '\0';
+            
+            // Cleanup memory pages jika diperlukan
+            process_cleanup_memory(&_process_list[i]);
+            
+            // Decrement active process count
+            if (process_manager_state.active_process_count > 0) {
+                process_manager_state.active_process_count--;
+            }
+        }
     }
 }

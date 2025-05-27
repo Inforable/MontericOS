@@ -21,7 +21,9 @@
 #define SYS_CLS 10                // Clear Screen
 #define SYS_GET_DIR_ENTRY 11      // Get Directory Entry
 #define SYS_LIST_DIR 12           // List Directory
-#define SYS_EXIT 60               // Exit Process
+#define SYS_EXIT 60               // Exit Process (PASTIN SAMA KAYAK crt0.s!!)
+
+/*!! JANGAN LUPA SAMAIN JUGA DI INTERRUPT.H !!*/
 
 struct ShellState {
     char hostname[16];        // "montericOS@2025"

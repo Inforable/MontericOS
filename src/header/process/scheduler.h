@@ -45,4 +45,6 @@ void scheduler_save_context_to_current_running_pcb(struct Context ctx);
  */
 __attribute__((noreturn)) void scheduler_switch_to_next_process(void);
 
+void scheduler_cleanup_terminated_processes(void);
+
 #endif

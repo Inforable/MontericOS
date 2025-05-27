@@ -31,7 +31,7 @@ void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx)
 void display_prompt(void)
 {
     syscall(SYS_PUTSTRING, (uint32_t)state.hostname, state.hostname_len, BIOS_LIGHT_MAGENTA);
-    syscall(SYS_PUTSTRING, (uint32_t)state.colon, state.colon_len, BIOS_LIGHT_GREEN);   
+    syscall(SYS_PUTSTRING, (uint32_t)state.colon, state.colon_len, BIOS_LIGHT_GREEN);
     syscall(SYS_PUTSTRING, (uint32_t)state.path_to_print, strlen(state.path_to_print), BIOS_LIGHT_CYAN);
     syscall(SYS_PUTSTRING, (uint32_t)state.shell, state.shell_len, BIOS_LIGHT_GREEN);
 }
@@ -43,10 +43,59 @@ void clear_command(void)
     memset(state.prompt_val, 0, MAX_LINE_LENGTH);
 }
 
-void exit(int status) {
+void exit(int status)
+{
     syscall(SYS_EXIT, status, 0, 0);
-    while(1); // Safety loop (seharusnya tidak pernah tercapai)
+    while (1)
+        ; // Safety loop (seharusnya tidak pernah tercapai)
 }
+
+/**
+ * Create new process from executable file
+ * @param name Process name
+ * @param name_len Length of process name
+ * @param executable_buf Buffer containing executable
+ * @param buf_size Size of executable buffer
+ * @return Process creation result code
+ */
+int32_t create_process(char *name, void *executable_buf, uint32_t buf_size)
+{
+    static struct EXT2DriverRequest request;
+    request.name = name;
+    request.name_len = strlen(name);
+    request.buf = executable_buf;
+    request.buffer_size = buf_size;
+
+    int8_t result;
+    syscall(SYS_CREATE, (uint32_t)&request, (uint32_t)&result, 0);
+    return (int32_t)result;
+}
+
+/**
+ * Terminate process by PID
+ * @param pid Process ID to terminate
+ * @return 0 if success, -1 if failed
+ */
+int32_t terminate_process(uint32_t pid)
+{
+    int8_t result;
+    syscall(SYS_TERMINATE, (uint32_t)&pid, (uint32_t)&result, 0);
+    return (int32_t)result;
+}
+
+// /**
+//  * Get process information
+//  * @param info_buffer Buffer to store process info
+//  * @param max_count Maximum processes to retrieve
+//  * @param actual_count Actual count retrieved
+//  * @return 0 if success, negative if failed
+//  */
+// int32_t get_process_info(struct ProcessInfo *info_buffer, uint32_t max_count, uint32_t *actual_count)
+// {   
+//     int8_t result;
+//     syscall(SYS_SHOW, (uint32_t)info_buffer, (uint32_t)&result, 0);
+//     return result;
+// }
 
 int main(void)
 {

@@ -223,15 +223,40 @@ void syscall(struct InterruptFrame frame) {
             break;
         case SYS_EXIT:
             {
-                int exit_code = (int)cpu.general.ebx; // Exit code dari parameter
+                int exit_code = (int)frame.cpu.general.ebx; // Exit code dari parameter
                 process_exit(exit_code);
                 
                 // Switch ke proses berikutnya atau kembali ke shell
                 scheduler_switch_to_next_process();
                 
                 // Set return value (tidak akan pernah tercapai untuk proses yang exit)
-                cpu.general.eax = 0;
+                *((int8_t*) frame.cpu.general.ecx) = 0;
                 break;
             }
+        case SYS_CREATE:
+            {
+                struct EXT2DriverRequest* request = 
+                    (struct EXT2DriverRequest*)frame.cpu.general.ebx;
+
+                int32_t result = process_create_user_process(*request);
+                *((int8_t*) frame.cpu.general.ecx) = result? 0 : -1;
+                break;
+            }
+        case SYS_TERMINATE:
+            {
+                uint32_t pid = frame.cpu.general.ebx;
+                bool destroy_result = process_destroy(pid);
+                *((int8_t*) frame.cpu.general.ecx) = destroy_result ? 0 : -1;
+                break;
+            }
+        // case SYS_SHOW:
+        //     {
+        //         struct ProcessInfo* info_buffer = (struct ProcessInfo*)frame.cpu.general.ebx;
+        //         uint32_t max_count = frame.cpu.general.ecx;
+        //         uint32_t* actual_count = (uint32_t*)frame.cpu.general.edx;
+        //         int32_t result = process_get_info_list(info_buffer, max_count, actual_count);
+        //         *((int8_t*) frame.cpu.general.ecx) = result;
+        //         break;
+        //     }
     }
 }

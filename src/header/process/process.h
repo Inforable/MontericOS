@@ -80,6 +80,14 @@ struct ProcessControlBlock {
     } memory;
 };
 
+struct ProcessInfo {
+    uint32_t pid;
+    char process_name[16];
+    enum PROCESS_STATE state;
+    int exit_code;
+    uint32_t memory_usage;
+};
+
 extern struct ProcessControlBlock _process_list[PROCESS_COUNT_MAX];
 
 /**
@@ -106,5 +114,18 @@ int32_t process_create_user_process(struct EXT2DriverRequest request);
  * @return    True if process destruction success
  */
 bool process_destroy(uint32_t pid);
+
+int32_t process_get_info_list(struct ProcessInfo* info_buffer, uint32_t max_count, uint32_t* actual_count);
+
+void process_exit(int exit_code);
+
+/**
+ * Get list of process information
+ * @param info_buffer Buffer to store process info
+ * @param max_count Maximum number of processes to return
+ * @param actual_count Actual number of processes returned
+ * @return 0 if success, negative error code if failed
+ */
+int32_t process_get_info_list(struct ProcessInfo* info_buffer, uint32_t max_count, uint32_t* actual_count);
 
 #endif

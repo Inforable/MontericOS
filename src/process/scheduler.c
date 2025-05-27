@@ -90,6 +90,9 @@ void scheduler_switch_to_next_process(void) {
             process_context_switch(current_running_pcb->context);
         }
     }
+    while (1) {
+                __asm__ volatile("hlt"); // Halt until interrupt
+            }
 }
 
 void scheduler_cleanup_terminated_processes(void) {
@@ -101,7 +104,7 @@ void scheduler_cleanup_terminated_processes(void) {
             _process_list[i].metadata.process_name[0] = '\0';
             
             // Cleanup memory pages jika diperlukan
-            process_cleanup_memory(&_process_list[i]);
+            memset(&_process_list[i], 0, sizeof(struct ProcessControlBlock));
             
             // Decrement active process count
             if (process_manager_state.active_process_count > 0) {

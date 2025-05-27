@@ -152,14 +152,40 @@ void process_exit(int exit_code) {
         
         // Store exit code (optional, untuk debugging/monitoring)
         current_pcb->metadata.exit_code = exit_code;
-        
-        // Cleanup resources jika diperlukan
-        // - Flush file buffers
-        // - Close open files
-        // - Free allocated memory pages
-        
-        // Reset process control block untuk reuse
-        current_pcb->metadata.pid = 0;
-        current_pcb->metadata.process_name[0] = '\0';
     }
+}
+
+/**
+ * Get list of process information
+ * @param info_buffer Buffer to store process info
+ * @param max_count Maximum number of processes to return
+ * @param actual_count Actual number of processes returned
+ * @return 0 if success, negative error code if failed
+ */
+int32_t process_get_info_list(struct ProcessInfo* info_buffer, uint32_t max_count, uint32_t* actual_count) {
+    if (!info_buffer || !actual_count) {
+        return -1; // Invalid parameters
+    }
+    
+    uint32_t count = 0;
+    
+    for (int i = 0; i < PROCESS_COUNT_MAX && count < max_count; i++) {
+        if (_process_list[i].metadata.state != Inactive) {
+            info_buffer[count].pid = _process_list[i].metadata.pid;
+            info_buffer[count].state = _process_list[i].metadata.state;
+            info_buffer[count].exit_code = _process_list[i].metadata.exit_code;
+            info_buffer[count].memory_usage = _process_list[i].memory.page_frame_used_count;
+            
+            // Copy process name safely
+            memcpy(info_buffer[count].process_name, 
+                   _process_list[i].metadata.process_name, 
+                   sizeof(_process_list[i].metadata.process_name));
+            info_buffer[count].process_name[15] = '\0'; // Ensure null termination
+            
+            count++;
+        }
+    }
+    
+    *actual_count = count;
+    return 0;
 }

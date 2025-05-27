@@ -22,6 +22,9 @@
 #define SYS_GET_DIR_ENTRY 11      // Get Directory Entry
 #define SYS_LIST_DIR 12           // List Directory
 #define SYS_EXIT 60               // Exit Process (PASTIN SAMA KAYAK crt0.s!!)
+#define SYS_CREATE 61             // Create Process
+#define SYS_TERMINATE 62          // Terminate Process Based on PID
+#define SYS_SHOW 63               // Show Process Information
 
 /*!! JANGAN LUPA SAMAIN JUGA DI INTERRUPT.H !!*/
 

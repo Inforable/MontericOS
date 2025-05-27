@@ -6,6 +6,8 @@ struct command commands[] = {
     {"ls", cmd_ls, "List entries in current directory", "ls [-a] [directory]"},
     {"mkdir", cmd_mkdir, "Create a new directory", "mkdir <directory_name>"},
     {"cat", cmd_cat, "Display file content", "cat <file_name>"},
+    {"find", cmd_find, "Search for files/directories by name", "find <name>"},
+    {"mv", cmd_mv, "Move or rename files/directories", "mv <source> <destination>"},
     {"clear", cmd_clear, "Clear the console screen", "clear"},
     {"help", cmd_help, "Display help information for commands", "help [command_name]"},
     {NULL, NULL, NULL, NULL}

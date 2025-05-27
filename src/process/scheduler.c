@@ -61,7 +61,7 @@ void scheduler_switch_to_next_process(void) {
     if (current_running_pcb != NULL) {
         for (int i = 0; i < PROCESS_COUNT_MAX; ++i) {
             if (&_process_list[i] == current_running_pcb) {
-                start_idx = (i + 1) % PROCESS_COUNT_MAX; // cari index selanjutnya
+                start_idx = (i) % PROCESS_COUNT_MAX; // startnya di sini
                 break;
             }
         }
@@ -69,30 +69,26 @@ void scheduler_switch_to_next_process(void) {
 
     /* okeh context switch ternyata di sini */
     int next = start_idx + 1;
-    for (int i = 0; i < PROCESS_COUNT_MAX; ++i) {
+    while(1) {
         if (next == start_idx) break;
-        next = (start_idx + i) % PROCESS_COUNT_MAX; // cari index selanjutnya
         if (_process_list[next].metadata.state == Waiting) {
             _process_list[start_idx].metadata.state = Waiting; // set ke waiting
             _process_list[next].metadata.state = Active; // set ke active
             break;
         }
+        next = (next + 1) % PROCESS_COUNT_MAX;
     }
 
-    if (next == start_idx) {
+    if (next == start_idx) { // gak ada proses yg jalan balik lagi ke shell
         current_running_pcb->metadata.state = Active;
         paging_use_page_directory(current_running_pcb->context.page_directory_virtual_addr);
         process_context_switch(current_running_pcb->context);
-    } else { // gak ada proses yg jalan balik lagi ke shell
-        if (current_running_pcb != NULL && current_running_pcb->metadata.state != Terminated) {
-            current_running_pcb->metadata.state = Active;
-            paging_use_page_directory(current_running_pcb->context.page_directory_virtual_addr);
-            process_context_switch(current_running_pcb->context);
-        }
+    } 
+    else {
+        _process_list[next].metadata.state = Active;
+        paging_use_page_directory(_process_list[next].context.page_directory_virtual_addr);
+        process_context_switch(_process_list[next].context);
     }
-    while (1) {
-                __asm__ volatile("hlt"); // Halt until interrupt
-            }
 }
 
 void scheduler_cleanup_terminated_processes(void) {

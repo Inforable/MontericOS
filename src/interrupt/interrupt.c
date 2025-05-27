@@ -240,7 +240,7 @@ void syscall(struct InterruptFrame frame) {
                     (struct EXT2DriverRequest*)frame.cpu.general.ebx;
 
                 int32_t result = process_create_user_process(*request);
-                *((int8_t*) frame.cpu.general.ecx) = result? 0 : -1;
+                *((int8_t*) frame.cpu.general.ecx) = result? -1 : 0;
                 break;
             }
         case SYS_TERMINATE:

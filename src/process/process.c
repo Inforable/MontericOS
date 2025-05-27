@@ -85,6 +85,13 @@ int32_t process_create_user_process(struct EXT2DriverRequest request) {
     kalo di atas berhasil tp pas paging gagal ya emg gacukup 
     makanya buat failsafe dibikin gini deh */
 
+    char kernel_name[PROCESS_NAME_LENGTH_MAX];
+    if (request.name != NULL) {
+        memcpy(kernel_name, request.name, request.name_len);
+        kernel_name[request.name_len] = '\0';
+        request.name = kernel_name; // Point to our kernel copy instead
+    }
+    
     paging_use_page_directory(page_directory);
 
     int8_t read_result = read(request);

@@ -8,8 +8,11 @@ int cmd_exec(int argc, char** argv) {
         return 1;
     }
     
-    char* program_name = argv[0];
-    
+    char* name = argv[0];
+    char program_name[256];
+    memcpy(program_name, name, strlen(name));
+    program_name[strlen(name)] = '\0'; // Null-terminate the program name
+
     // Read executable file from filesystem
     struct EXT2DriverRequest request = {0};
     static char file_buffer[32768]; // 32KB buffer for executable
@@ -32,6 +35,7 @@ int cmd_exec(int argc, char** argv) {
     // Create process using the loaded executable
     static struct EXT2DriverRequest create_request;
     create_request.name = program_name;
+    create_request.parent_inode = state.current_dir_inode;
     create_request.name_len = strlen(program_name);
     create_request.buf = file_buffer;
     create_request.buffer_size = request.buffer_size;
@@ -40,10 +44,10 @@ int cmd_exec(int argc, char** argv) {
     syscall(SYS_CREATE, (uint32_t)&create_request, (uint32_t)&create_result, 0);
     
     if (create_result == 0) {
-        fputs("Process created successfully", stdout);
+        fputs("Process created successfully\n", stdout);
         return 0;
     } else {
-        fputs("Error: Failed to create process", stderr);
+        fputs("Error: Failed to create process\n", stderr);
         return 1;
     }
 }

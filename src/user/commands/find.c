@@ -29,6 +29,7 @@ int cmd_find(int argc, char **argv) {
     result_count = 0;
     memset(results, 0, sizeof(results));
     
+    set_text_color(stdout, BIOS_WHITE);
     fputs("Searching for '", stdout);
     fputs(target_name, stdout);
     fputs("' in filesystem...\n", stdout);

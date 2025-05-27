@@ -42,6 +42,7 @@ int cmd_cat(int argc, char **argv)
 
     if (result == 0)
     {
+        set_text_color(stdout, BIOS_WHITE); // Set warna teks ke putih
         fputs(buffer, stdout); // Tulis isi file ke layar
         fputs("\n", stdout);   // Tambahkan newline di akhir untuk readability
         return 0;              // Return success code

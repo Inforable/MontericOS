@@ -59,18 +59,29 @@ int cmd_ls(int argc, char **argv) {
     
     while (offset < dir_inode.i_size) {
         struct EXT2DirectoryEntry* entry = (struct EXT2DirectoryEntry*)(dir_data + offset);
-        if (entry->inode == 0) break;
+        
+        if (entry->rec_len == 0) break; // Only break on invalid rec_len
+        
+        if (entry->inode == 0) {
+            // Skip deleted entries but continue looking
+            offset += entry->rec_len;
+            continue;
+        }
         
         char* name;
+        char name_buf[256];
         syscall(9, (uint32_t)entry, (uint32_t)&name, 0);
+
+        memcpy(name_buf, name, entry->name_len);
+        name_buf[entry->name_len] = '\0'; // Null-terminate the name
         
-        if (!show_hidden && name[0] == '.') {
+        if (!show_hidden && name_buf[0] == '.') {
             offset += entry->rec_len;
             continue;
         }
         
         uint8_t color;
-        if (name[0] == '.') {
+        if (name_buf[0] == '.') {
             color = COLOR_HIDDEN;
         } else if (entry->file_type == EXT2_FT_DIR) {
             color = COLOR_DIR;
@@ -79,7 +90,7 @@ int cmd_ls(int argc, char **argv) {
         }
         
         set_text_color(stdout, color);
-        fputs(name, stdout);
+        fputs(name_buf, stdout);
         fputs("  ", stdout);
         
         entries_shown++;

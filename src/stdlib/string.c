@@ -79,6 +79,22 @@ int strncmp(const char *s1, const char *s2, size_t n) {
     return (n == (size_t)-1) ? 0 : (unsigned char)*s1 - (unsigned char)*s2;
 }
 
+char* strncpy(char *dest, const char *src, size_t n) {
+    size_t i;
+    
+    for (i = 0; i < n && src[i] != '\0'; i++) {
+        dest[i] = src[i];
+    }
+    
+    // If we reached the end of src before copying n characters,
+    // fill the rest of dest with null bytes
+    for (; i < n; i++) {
+        dest[i] = '\0';
+    }
+    
+    return dest;
+}
+
 char* strchr(const char *str, int c) {
     while (*str) {
         if (*str == c) return (char*)str;

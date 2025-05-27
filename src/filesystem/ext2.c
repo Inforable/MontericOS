@@ -36,9 +36,8 @@ struct EXT2DirectoryEntry *get_next_directory_entry(struct EXT2DirectoryEntry *e
 
 // Menghitung panjang record directory entry (rec_len)
 uint16_t get_entry_record_len(uint8_t name_len) {
-    uint16_t len = sizeof(struct EXT2DirectoryEntry) + name_len;
-    // Round up to 4-byte boundary
-    return (len + 3) & ~3;
+    // EXT2 spec: rec_len is 8 (header) + name_len, rounded up to 4-byte boundary
+    return ((8 + name_len + 3) & ~3);
 }
 
 // Menghitung indeks bgd
@@ -172,8 +171,15 @@ uint32_t search_entries_in_block(
         // Jika rec_len adalah 0, itu bisa menandakan akhir dari entri yang valid
         // atau blok yang tidak sepenuhnya terisi dan sisa byte di-nolkan.
         // Atau jika inode 0, entri tidak digunakan.
-        if (entry->rec_len == 0 || entry->inode == 0) {
+        if (entry->rec_len == 0) {
             break; // Keluar dari loop jika tidak ada entri valid lagi
+        }
+
+        if (entry->inode == 0) {
+            // Ini adalah entri kosong, bisa jadi akhir dari daftar entri yang valid
+            // atau entri yang sudah dihapus. Kita bisa lewati ini.
+            byte_idx += entry->rec_len;
+            continue;
         }
 
         // Pastikan name_len dari request cocok dengan name_len dari entri
@@ -407,6 +413,7 @@ uint8_t write_to_dir_table(
                     // Jika ingin lebih optimal, set rec_len ke required_len_for_new_entry
                     // dan buat entri kosong baru setelahnya jika ada sisa.
                     // current_disk_entry->rec_len = required_len_for_new_entry; // Jika ingin optimal
+                    memset(get_entry_name(current_disk_entry), 0, 255); //kosongin dulu
                     memcpy(get_entry_name(current_disk_entry), new_entry_name, new_entry->name_len);
                     write_blocks(dir_block_buffer.buf, block_num_on_disk, 1);
                     return true; // Sukses
@@ -520,7 +527,7 @@ static uint8_t search_and_mark_entry_deleted_in_block(
 
     uint32_t byte_idx = 0;
     struct EXT2DirectoryEntry* current_entry;
-    // struct EXT2DirectoryEntry* prev_entry = NULL; // Untuk optimasi penggabungan nanti
+    struct EXT2DirectoryEntry* prev_entry = NULL; // Untuk optimasi penggabungan nanti
 
     while (byte_idx < BLOCK_SIZE) {
         current_entry = (struct EXT2DirectoryEntry*)(data_block_buffer->buf + byte_idx);
@@ -533,6 +540,12 @@ static uint8_t search_and_mark_entry_deleted_in_block(
         // dan pastikan itu bukan entri "." atau ".." yang biasanya tidak dihapus dengan cara ini.
         // (Meskipun, validitas penghapusan "." atau ".." harusnya dicegah di level yang lebih tinggi)
         if (current_entry->inode == entry_inode_to_delete) {
+
+            if (prev_entry != NULL) {
+                // Jika ada entri sebelumnya, kita bisa menggabungkan rec_len
+                // Ini opsional, tapi bisa mengurangi fragmentasi.
+                prev_entry->rec_len += current_entry->rec_len;
+            }
             // Ditemukan! Kosongkan nomor inode untuk menandai sebagai tidak terpakai.
             // Nama dan field lain bisa dibiarkan, tapi inode=0 adalah penanda utama.
             current_entry->inode = 0;
@@ -544,7 +557,7 @@ static uint8_t search_and_mark_entry_deleted_in_block(
             return 0; // Sukses dihapus
         }
 
-        // prev_entry = current_entry; // Simpan entri saat ini untuk iterasi berikutnya (jika ingin menggabungkan)
+        prev_entry = current_entry; // Simpan entri saat ini untuk iterasi berikutnya (jika ingin menggabungkan)
         if (current_entry->rec_len < sizeof(struct EXT2DirectoryEntry) && current_entry->inode != 0) {
             return 2; // Korupsi data, rec_len terlalu kecil
         }
@@ -721,7 +734,7 @@ static int8_t find_and_set_block_pointer(
                 // tulis kembali blok pointer saat ini jika belum ditulis (misalnya jika blok ini baru dialokasi).
                 // Atau jika pointers[i] diubah oleh panggilan rekursif (karena ia mengirimkan &pointers[i]).
                 // Perlu dipastikan blok pointer saat ini ditulis jika ada perubahan.
-                // Jika current_block_was_allocated_now ATAU jika pointers[i] diubah oleh panggilan rekursif dari nilai non-nol sebelumnya.
+                // Jika current_block_was_allocated_now ATAU jika panggilan rekursif berhasil mengubah sesuatu di bawahnya.
                 // Untuk sederhana, kita write jika current_block_was_allocated_now atau jika panggilan rekursif berhasil mengubah sesuatu di bawahnya.
                 // Namun, karena kita mengirim &pointers[i], helper akan mengupdate array 'pointers' secara langsung.
                 // Jadi, kita hanya perlu menulis buffer ini jika ada perubahan *di dalamnya*.

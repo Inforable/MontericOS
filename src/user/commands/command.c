@@ -7,6 +7,7 @@ struct command commands[] = {
     {"mkdir", cmd_mkdir, "Create a new directory", "mkdir <directory_name>"},
     {"cat", cmd_cat, "Display file content", "cat <file_name>"},
     {"find", cmd_find, "Search for files/directories by name", "find <name>"},
+    {"rm", cmd_rm, "Remove a file or directory", "rm <file_name>"},
     // {"mv", cmd_mv, "Move or rename files/directories", "mv <source> <destination>"},
     {"clear", cmd_clear, "Clear the console screen", "clear"},
     {"cp", cmd_cp, "Copy files or folders", "cp [-i/r/v] <source> <dest>"},

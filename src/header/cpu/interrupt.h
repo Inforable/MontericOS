@@ -78,6 +78,10 @@
 #define SYS_SHOW 63               // Show Process Information
 #define SYS_GET_TIME 64
 #define SYS_GET_DATE 65
+#define SYS_SHOW_COCK 69          // Show Clock
+
+// Clock Pos
+#define CLOCK_ROW 23
 
 /*!! JANGAN LUPA SAMAIN JUGA DI SYSCALL.H !!*/
 

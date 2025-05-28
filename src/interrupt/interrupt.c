@@ -7,6 +7,7 @@
 #include "header/filesystem/ext2.h"
 #include "header/process/process.h"
 #include "header/process/scheduler.h"
+#include "header/user/colors.h"
 
 void io_wait(void)
 {
@@ -273,6 +274,12 @@ void syscall(struct InterruptFrame frame) {
                 struct CMOSDate* date_buffer = (struct CMOSDate*)frame.cpu.general.ebx;
                 cmos_get_date(date_buffer);
                 *((int8_t*)frame.cpu.general.ecx) = 0; // Success
+                break;
+            }
+        case SYS_SHOW_COCK:
+            {
+                int pos = frame.cpu.general.ecx;
+                framebuffer_write(CLOCK_ROW, pos, (char)frame.cpu.general.ebx, BIOS_MAGENTA, BIOS_BLACK);
                 break;
             }
     }

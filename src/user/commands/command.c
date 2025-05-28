@@ -11,6 +11,8 @@ struct command commands[] = {
     {"mv", cmd_mv, "Move or rename files/directories", "mv <source> <destination>"},
     {"clear", cmd_clear, "Clear the console screen", "clear"},
     {"cp", cmd_cp, "Copy files or folders", "cp [-i/r/v] <source> <dest>"},
+    {"exec", cmd_exec, "Execute a program from filesystem", "exec <program_name>"},
+    {"kill", cmd_kill, "Terminate process by PID", "kill <pid>"},
     {"help", cmd_help, "Display help information for commands", "help [command_name]"},
     {NULL, NULL, NULL, NULL}
 };

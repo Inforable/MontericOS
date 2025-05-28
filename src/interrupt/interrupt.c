@@ -1,9 +1,13 @@
 #include "header/cpu/interrupt.h"
 #include "header/cpu/portio.h"
 #include "header/cpu/gdt.h"
+#include "header/driver/cmos.h"
 #include "header/driver/keyboard.h"
 #include "header/text/framebuffer.h"
 #include "header/filesystem/ext2.h"
+#include "header/process/process.h"
+#include "header/process/scheduler.h"
+#include "header/user/colors.h"
 
 void io_wait(void)
 {
@@ -56,6 +60,16 @@ void main_interrupt_handler(struct InterruptFrame frame)
     case IRQ_KEYBOARD + PIC1_OFFSET: // 0x21 - IRQ1: Keyboard
         keyboard_isr();
         break;
+    case IRQ_TIMER + PIC1_OFFSET: // 0x20 - IRQ0: Timer
+        struct Context ctx;
+        ctx.cpu = frame.cpu;
+        ctx.eflags = frame.int_stack.eflags;
+        ctx.eip = frame.int_stack.eip;
+        ctx.page_directory_virtual_addr = process_get_current_running_pcb_pointer()->context.page_directory_virtual_addr;
+        scheduler_save_context_to_current_running_pcb(ctx);
+        pic_ack(IRQ_TIMER);
+        scheduler_switch_to_next_process();
+        break;
     case 0x30:
         syscall(frame);
         break;
@@ -86,71 +100,73 @@ void set_tss_kernel_current_stack(void) {
 void syscall(struct InterruptFrame frame) {
     /*
     Legends:
-    0. Read File
-    1. Read Directory
-    2. Write
-    3. Delete
-    4. Get Keyboard Input
-    5. Putchar
-    6. Putstring
-    7. Activate Keyboard
-    8. Deactivate Keyboard
-    9. Get Entry Name
-    10. CLS
-    11. Get Directory Entry
-    12. List Directory
+    #define SYS_READ 0                // Read File
+    #define SYS_READ_DIR 1            // Read Directory
+    #define SYS_WRITE 2               // Write
+    #define SYS_DELETE 3              // Delete
+    #define SYS_GET_KEYBOARD 4        // Get Keyboard Input
+    #define SYS_PUTCHAR 5             // Putchar
+    #define SYS_PUTSTRING 6           // Putstring
+    #define SYS_ACTIVATE_KEYBOARD 7   // Activate Keyboard
+    #define SYS_DEACTIVATE_KEYBOARD 8 // Deactivate Keyboard
+    #define SYS_GET_ENTRY_NAME 9      // Get Entry Name
+    #define SYS_CLS 10                // Clear Screen
+    #define SYS_GET_DIR_ENTRY 11      // Get Directory Entry
+    #define SYS_LIST_DIR 12           // List Directory
+    #define SYS_EXIT 60               // Exit Process
+    !! JANGAN LUPA SAMAIN JUGA DI SYSCALL.H !!
     TODO: more syscall for shell convenience (move cursor, etc)
     */
     switch (frame.cpu.general.eax) {
-        case 0:
+        case SYS_READ:
             *((int8_t*) frame.cpu.general.ecx) = read(
                 *(struct EXT2DriverRequest*) frame.cpu.general.ebx
             );
             break;
-        case 1:
+        case SYS_READ_DIR:
             *((int8_t*) frame.cpu.general.ecx) = read_directory(
                 (struct EXT2DriverRequest*) frame.cpu.general.ebx
             );
             break;
-        case 2:
+        case SYS_WRITE:
             *((int8_t*) frame.cpu.general.ecx) = write(
                 (struct EXT2DriverRequest*) frame.cpu.general.ebx
             );
             break;
-        case 3:
+        case SYS_DELETE:
             *((int8_t*) frame.cpu.general.ecx) = delete(
                 *(struct EXT2DriverRequest*) frame.cpu.general.ebx
             );
             break;
-        case 4:
+        case SYS_GET_KEYBOARD:
             get_keyboard_buffer((char*) frame.cpu.general.ebx);
             break;
-        case 5:
+        case SYS_PUTCHAR:
             putc((char)(frame.cpu.general.ebx), frame.cpu.general.ecx);
             break;
-        case 6:
+        case SYS_PUTSTRING:
             puts(
                 (char*) frame.cpu.general.ebx, 
                 frame.cpu.general.ecx, 
                 frame.cpu.general.edx
             ); // Assuming puts() exist in kernel
             break;
-        case 7: 
+        case SYS_ACTIVATE_KEYBOARD: 
             keyboard_state_activate();
             break;
-        case 8:
+        case SYS_DEACTIVATE_KEYBOARD:
             keyboard_state_deactivate();
             break;
-        case 9:
+        case SYS_GET_ENTRY_NAME:
             *((char**) frame.cpu.general.ecx) = get_entry_name(
                 (struct EXT2DirectoryEntry*) frame.cpu.general.ebx
             );
             break;
-        case 10:
+        case SYS_CLS:
             framebuffer_clear();
             framebuffer_set_cursor(0, 0);
             break;
-        case 11:
+        case SYS_GET_DIR_ENTRY:
             {
                 struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
                 int8_t result = 2; // g ketemu
@@ -183,7 +199,7 @@ void syscall(struct InterruptFrame frame) {
                 *((int8_t*) frame.cpu.general.ecx) = result;
             }
             break;
-        case 12:
+        case SYS_LIST_DIR:
             {
                 struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
 
@@ -207,5 +223,64 @@ void syscall(struct InterruptFrame frame) {
                 *((int8_t*) frame.cpu.general.ecx) = 0;
             }
             break;
+        case SYS_EXIT:
+            {
+                int exit_code = (int)frame.cpu.general.ebx; // Exit code dari parameter
+                process_exit(exit_code);
+                
+                // Switch ke proses berikutnya atau kembali ke shell
+                scheduler_switch_to_next_process();
+                
+                // Set return value (tidak akan pernah tercapai untuk proses yang exit)
+                *((int8_t*) frame.cpu.general.ecx) = 0;
+                break;
+            }
+        case SYS_CREATE:
+            {
+                struct EXT2DriverRequest* request = 
+                    (struct EXT2DriverRequest*)frame.cpu.general.ebx;
+
+                int32_t result = process_create_user_process(*request);
+                *((int8_t*) frame.cpu.general.ecx) = result? -1 : 0;
+                break;
+            }
+        case SYS_TERMINATE:
+            {
+                uint32_t pid = frame.cpu.general.ebx;
+                bool destroy_result = process_destroy(pid);
+                *((int8_t*) frame.cpu.general.ecx) = destroy_result ? 0 : -1;
+                break;
+            }
+        // case SYS_SHOW:
+        //     {
+        //         struct ProcessInfo* info_buffer = (struct ProcessInfo*)frame.cpu.general.ebx;
+        //         uint32_t max_count = frame.cpu.general.ecx;
+        //         uint32_t* actual_count = (uint32_t*)frame.cpu.general.edx;
+        //         int32_t result = process_get_info_list(info_buffer, max_count, actual_count);
+        //         *((int8_t*) frame.cpu.general.ecx) = result;
+        //         break;
+        //     }
+        // Tambahkan di syscall handler:
+        case SYS_GET_TIME:
+            {
+                struct CMOSTime* time_buffer = (struct CMOSTime*)frame.cpu.general.ebx;
+                cmos_get_time(time_buffer);
+                *((int8_t*)frame.cpu.general.ecx) = 0; // Success
+                break;
+            }
+
+        case SYS_GET_DATE:
+            {
+                struct CMOSDate* date_buffer = (struct CMOSDate*)frame.cpu.general.ebx;
+                cmos_get_date(date_buffer);
+                *((int8_t*)frame.cpu.general.ecx) = 0; // Success
+                break;
+            }
+        case SYS_SHOW_COCK:
+            {
+                int pos = frame.cpu.general.ecx;
+                framebuffer_write(CLOCK_ROW, pos, (char)frame.cpu.general.ebx, BIOS_MAGENTA, BIOS_BLACK);
+                break;
+            }
     }
 }

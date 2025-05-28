@@ -53,6 +53,10 @@ int cmd_find(int argc, char **argv);
 
 int cmd_clear(int argc, char **argv);
 
+int cmd_exec(int argc, char** argv);
+
+int cmd_kill(int argc, char** argv);
+
 int cmd_help(int argc, char **argv);
 
 void process_command(char cmd_line[]);

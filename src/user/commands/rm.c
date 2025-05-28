@@ -19,7 +19,7 @@ int cmd_rm(int argc, char **argv)
     request.is_directory = false; // Asumsikan ini adalah file biasa
 
     int8_t result;
-    syscall(3, (uint32_t)&request, (uint32_t)&result, 0);
+    syscall(SYS_DELETE, (uint32_t)&request, (uint32_t)&result, 0);
 
     if (result == 0)
     {

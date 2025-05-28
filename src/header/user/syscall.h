@@ -7,6 +7,30 @@
 #define MAX_LINE_LENGTH 256
 #define DISK_SIZE 4096
 
+// System Call Definition
+#define SYS_READ 0                // Read File
+#define SYS_READ_DIR 1            // Read Directory
+#define SYS_WRITE 2               // Write
+#define SYS_DELETE 3              // Delete
+#define SYS_GET_KEYBOARD 4        // Get Keyboard Input
+#define SYS_PUTCHAR 5             // Putchar
+#define SYS_PUTSTRING 6           // Putstring
+#define SYS_ACTIVATE_KEYBOARD 7   // Activate Keyboard
+#define SYS_DEACTIVATE_KEYBOARD 8 // Deactivate Keyboard
+#define SYS_GET_ENTRY_NAME 9      // Get Entry Name
+#define SYS_CLS 10                // Clear Screen
+#define SYS_GET_DIR_ENTRY 11      // Get Directory Entry
+#define SYS_LIST_DIR 12           // List Directory
+#define SYS_EXIT 60               // Exit Process (PASTIN SAMA KAYAK crt0.s!!)
+#define SYS_CREATE 61             // Create Process
+#define SYS_TERMINATE 62          // Terminate Process Based on PID
+#define SYS_SHOW 63               // Show Process Information
+#define SYS_GET_TIME 64
+#define SYS_GET_DATE 65
+#define SYS_SHOW_COCK 69
+
+/*!! JANGAN LUPA SAMAIN JUGA DI INTERRUPT.H !!*/
+
 struct ShellState {
     char hostname[16];        // "montericOS@2025"
     char colon[2];            // ":"
@@ -24,6 +48,13 @@ struct ShellState {
 
 extern struct ShellState state;
 
-void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx);
+static inline void syscall(uint32_t eax, uint32_t ebx, uint32_t ecx, uint32_t edx)
+{
+    __asm__ volatile("mov %0, %%ebx" : /* <Empty> */ : "r"(ebx));
+    __asm__ volatile("mov %0, %%ecx" : /* <Empty> */ : "r"(ecx));
+    __asm__ volatile("mov %0, %%edx" : /* <Empty> */ : "r"(edx));
+    __asm__ volatile("mov %0, %%eax" : /* <Empty> */ : "r"(eax));
+    __asm__ volatile("int $0x30");
+}
 
 #endif // __SYSCALL_H__

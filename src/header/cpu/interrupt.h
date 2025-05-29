@@ -78,6 +78,7 @@
 #define SYS_SHOW 63               // Show Process Information
 #define SYS_GET_TIME 64
 #define SYS_GET_DATE 65
+#define SYS_GET_PROCESS_NAME 66   // Get Process Name by PID
 #define SYS_SHOW_COCK 69          // Show Clock
 
 // Clock Pos
@@ -201,6 +202,6 @@ void main_interrupt_handler(struct InterruptFrame frame);
 // Set kernel stack in TSS
 void set_tss_kernel_current_stack(void);
 
-void syscall(struct InterruptFrame frame);
+// void syscall(struct InterruptFrame frame);
 
 #endif

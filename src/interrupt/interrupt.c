@@ -47,38 +47,6 @@ void pic_remap(void)
     out(PIC2_DATA, PIC_DISABLE_ALL_MASK);
 }
 
-void main_interrupt_handler(struct InterruptFrame frame)
-{
-    switch (frame.int_number)
-    {
-    case 0xd:
-        __asm__("hlt");
-        break;
-    case 0xe: // Page Fault
-        __asm__("hlt");
-        break;
-    case IRQ_KEYBOARD + PIC1_OFFSET: // 0x21 - IRQ1: Keyboard
-        keyboard_isr();
-        break;
-    case IRQ_TIMER + PIC1_OFFSET: // 0x20 - IRQ0: Timer
-        struct Context ctx;
-        ctx.cpu = frame.cpu;
-        ctx.eflags = frame.int_stack.eflags;
-        ctx.eip = frame.int_stack.eip;
-        ctx.page_directory_virtual_addr = process_get_current_running_pcb_pointer()->context.page_directory_virtual_addr;
-        scheduler_save_context_to_current_running_pcb(ctx);
-        pic_ack(IRQ_TIMER);
-        scheduler_switch_to_next_process();
-        break;
-    case 0x30:
-        syscall(frame);
-        break;
-        // to-do: add more switches
-    }
-
-    // pic_ack(frame.int_number);
-}
-
 void activate_keyboard_interrupt(void)
 {
     // nyalain IRQ keyboard
@@ -251,15 +219,15 @@ void syscall(struct InterruptFrame frame) {
                 *((int8_t*) frame.cpu.general.ecx) = destroy_result ? 0 : -1;
                 break;
             }
-        // case SYS_SHOW:
-        //     {
-        //         struct ProcessInfo* info_buffer = (struct ProcessInfo*)frame.cpu.general.ebx;
-        //         uint32_t max_count = frame.cpu.general.ecx;
-        //         uint32_t* actual_count = (uint32_t*)frame.cpu.general.edx;
-        //         int32_t result = process_get_info_list(info_buffer, max_count, actual_count);
-        //         *((int8_t*) frame.cpu.general.ecx) = result;
-        //         break;
-        //     }
+        case SYS_SHOW:
+            {
+                struct ProcessInfo* info_buffer = (struct ProcessInfo*)frame.cpu.general.ebx;
+                uint32_t max_count = frame.cpu.general.ecx;
+                uint32_t* actual_count = (uint32_t*)frame.cpu.general.edx;
+                int32_t result = process_get_info_list(info_buffer, max_count, actual_count);
+                *((int8_t*) frame.cpu.general.ecx) = result;
+                break;
+            }
         // Tambahkan di syscall handler:
         case SYS_GET_TIME:
             {
@@ -276,6 +244,19 @@ void syscall(struct InterruptFrame frame) {
                 *((int8_t*)frame.cpu.general.ecx) = 0; // Success
                 break;
             }
+        case SYS_GET_PROCESS_NAME:
+            {
+                uint32_t pid = frame.cpu.general.ebx;
+                char* process_name = process_get_name_by_pid(pid);
+                if (process_name) {
+                    *((char**)frame.cpu.general.ecx) = process_name;
+                    *((int8_t*)frame.cpu.general.edx) = 0; // Success
+                } else {
+                    *((char**)frame.cpu.general.ecx) = NULL;
+                    *((int8_t*)frame.cpu.general.edx) = -1; // Not found
+                }
+                break;
+            }
         case SYS_SHOW_COCK:
             {
                 int pos = frame.cpu.general.ecx;
@@ -283,4 +264,36 @@ void syscall(struct InterruptFrame frame) {
                 break;
             }
     }
+}
+
+void main_interrupt_handler(struct InterruptFrame frame)
+{
+    switch (frame.int_number)
+    {
+    case 0xd:
+        __asm__("hlt");
+        break;
+    case 0xe: // Page Fault
+        __asm__("hlt");
+        break;
+    case IRQ_KEYBOARD + PIC1_OFFSET: // 0x21 - IRQ1: Keyboard
+        keyboard_isr();
+        break;
+    case IRQ_TIMER + PIC1_OFFSET: // 0x20 - IRQ0: Timer
+        struct Context ctx;
+        ctx.cpu = frame.cpu;
+        ctx.eflags = frame.int_stack.eflags;
+        ctx.eip = frame.int_stack.eip;
+        ctx.page_directory_virtual_addr = process_get_current_running_pcb_pointer()->context.page_directory_virtual_addr;
+        scheduler_save_context_to_current_running_pcb(ctx);
+        pic_ack(IRQ_TIMER);
+        scheduler_switch_to_next_process();
+        break;
+    case 0x30:
+        syscall(frame);
+        break;
+        // to-do: add more switches
+    }
+
+    // pic_ack(frame.int_number);
 }

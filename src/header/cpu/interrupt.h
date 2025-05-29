@@ -78,8 +78,11 @@
 #define SYS_SHOW 63               // Show Process Information
 #define SYS_GET_TIME 64
 #define SYS_GET_DATE 65
-#define SYS_GET_PROCESS_NAME 66   // Get Process Name by PID
-#define SYS_SHOW_COCK 69          // Show Clock
+#define SYS_GET_PROCESS_NAME 66 // Get Process Name by PID
+#define SYS_SHOW_COCK 69        // Show Clock
+#define SYS_SPEAKER_PLAY 70     // Play Speaker Tone
+#define SYS_SPEAKER_STOP 71     // Stop Speaker
+#define SYS_SPEAKER_BEEP 72     // Speaker Beep
 
 // Clock Pos
 #define CLOCK_ROW 23

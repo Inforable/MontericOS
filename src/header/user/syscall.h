@@ -27,24 +27,28 @@
 #define SYS_SHOW 63               // Show Process Information
 #define SYS_GET_TIME 64
 #define SYS_GET_DATE 65
-#define SYS_GET_PROCESS_NAME 66   // Get Process Name by PID
+#define SYS_GET_PROCESS_NAME 66 // Get Process Name by PID
 #define SYS_SHOW_COCK 69
+#define SYS_SPEAKER_PLAY 70 // Play Speaker Tone
+#define SYS_SPEAKER_STOP 71 // Stop Speaker
+#define SYS_SPEAKER_BEEP 72 // Speaker Beep
 
 /*!! JANGAN LUPA SAMAIN JUGA DI INTERRUPT.H !!*/
 
-struct ShellState {
-    char hostname[16];        // "montericOS@2025"
-    char colon[2];            // ":"
-    char shell[3];            // "$ "
-    uint8_t hostname_len;     // Length of hostname
-    uint8_t colon_len;        // Length of colon
-    uint8_t shell_len;        // Length of shell prompt
-    
-    char prompt_val[MAX_LINE_LENGTH];  // Buffer for command input
-    int prompt_size;                   // Current length of command input
+struct ShellState
+{
+    char hostname[16];    // "montericOS@2025"
+    char colon[2];        // ":"
+    char shell[3];        // "$ "
+    uint8_t hostname_len; // Length of hostname
+    uint8_t colon_len;    // Length of colon
+    uint8_t shell_len;    // Length of shell prompt
 
-    uint32_t current_dir_inode;        // Current directory inode
-    char path_to_print[256];           // Current path string
+    char prompt_val[MAX_LINE_LENGTH]; // Buffer for command input
+    int prompt_size;                  // Current length of command input
+
+    uint32_t current_dir_inode; // Current directory inode
+    char path_to_print[256];    // Current path string
 };
 
 extern struct ShellState state;

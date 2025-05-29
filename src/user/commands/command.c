@@ -13,6 +13,7 @@ struct command commands[] = {
     {"cp", cmd_cp, "Copy files or folders", "cp [-i/r/v] <source> <dest>"},
     {"exec", cmd_exec, "Execute a program from filesystem", "exec <program_name>"},
     {"kill", cmd_kill, "Terminate process by PID", "kill <pid>"},
+    {"ps", cmd_ps, "Display running processes", "ps"},
     {"help", cmd_help, "Display help information for commands", "help [command_name]"},
     {NULL, NULL, NULL, NULL}
 };

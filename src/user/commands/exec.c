@@ -47,6 +47,7 @@ int cmd_exec(int argc, char** argv) {
     syscall(SYS_CREATE, (uint32_t)&create_request, (uint32_t)&create_result, 0);
     
     if (create_result == 0) {
+        set_text_color(stdout, BIOS_WHITE);
         fputs("Process created successfully\n", stdout);
         return 0;
     } else {

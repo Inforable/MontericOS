@@ -25,40 +25,58 @@ struct command commands[] = {
 char* normalize_path(char* path) {
     if (!path || !*path) return path;
     
-    // Handle multiple consecutive slashes
-    char* read = path;
-    char* write = path;
-    bool last_was_slash = false;
+    char temp[MAX_LINE_LENGTH];
+    int write_idx = 0;
     
-    while (*read) {
-        if (*read == '/') {
-            if (!last_was_slash) {
-                *write++ = *read;
+    bool is_absolute = (path[0] == '/');
+    if (is_absolute) temp[write_idx++] = '/';
+    
+    char path_copy[MAX_LINE_LENGTH];
+    strcpy(path_copy, is_absolute ? path+1 : path);
+    
+    char* token = strtok(path_copy, "/");
+    char* components[MAX_LINE_LENGTH/2];
+    int comp_count = 0;
+    
+    while (token != NULL) {
+        if (strcmp(token, ".") == 0) {
+        } else if (strcmp(token, "..") == 0) {
+            if (comp_count > 0 && strcmp(components[comp_count-1], "..") != 0) {
+                comp_count--;
+            } else if (!is_absolute) {
+                components[comp_count++] = "..";
             }
-            last_was_slash = true;
         } else {
-            *write++ = *read;
-            last_was_slash = false;
+            components[comp_count++] = token;
         }
-        read++;
+        token = strtok(NULL, "/");
     }
     
-    // Null-terminate the string
-    *write = '\0';
-    
-    // Remove trailing slash, but keep "/" as is
-    size_t len = strlen(path);
-    if (len > 1 && path[len-1] == '/') {
-        path[len-1] = '\0';
+    for (int i = 0; i < comp_count; i++) {
+        if (i > 0 || (write_idx > 0 && temp[write_idx-1] == '/')) {
+            temp[write_idx++] = '/';
+        }
+        
+        int len = strlen(components[i]);
+        memcpy(temp + write_idx, components[i], len);
+        write_idx += len;
     }
     
+    if (write_idx == 0) {
+        if (is_absolute) {
+            temp[write_idx++] = '/';
+        } else {
+            temp[write_idx++] = '.';
+        }
+    }
+    
+    temp[write_idx] = '\0';
+    strcpy(path, temp);
     return path;
 }
 
-// Basic command processor
-// Command processor function to process built-in commands like cd
+// ini command processor
 void process_command(char cmd_line[]) {
-    // Parse the command into arguments (simple space-separated argument parser)
     char *argv[MAX_ARGS];
     int argc = 0;
     char *token = strtok(cmd_line, " ");
@@ -70,20 +88,127 @@ void process_command(char cmd_line[]) {
 
     if (argc == 0) return;
     
-    // Find and execute the command
     struct command *cmd = commands;
     while (cmd->name != NULL) {
         if (strcmp(cmd->name, argv[0]) == 0) {
-            // Command found, execute it
             cmd->func(argc - 1, &argv[1]);
             return;
         }
         cmd++;
     }
-    
-    // Command not found
+
     set_text_color(stdout, BIOS_WHITE);
     fputs("Unknown command: ", stdout);
     fputs(argv[0], stdout);
     fputs("\nType 'help' for a list of commands.\n", stdout);
+}
+
+uint32_t navigate_to_path(const char *path, uint32_t start_inode, bool is_file_ok) {
+    uint32_t current_inode = start_inode;
+
+    if (path[0] == '/') {
+        current_inode = ROOT_INODE;
+        path++;
+    }
+    
+    if (!*path) return current_inode;
+
+    char path_copy[MAX_LINE_LENGTH];
+    strcpy(path_copy, path);
+    
+    char *saveptr;
+    char *component = strtok_r(path_copy, "/", &saveptr);
+    while (component != NULL) {
+        if (strcmp(component, ".") == 0) {
+            component = strtok_r(NULL, "/", &saveptr);
+            continue;
+        }
+
+        if (strcmp(component, "..") == 0) {
+            if (current_inode != ROOT_INODE) {
+                struct EXT2DirectoryEntry entry_info;
+                struct EXT2DriverRequest info_req = {
+                    .buf = &entry_info,
+                    .buffer_size = sizeof(entry_info),
+                    .parent_inode = current_inode,
+                    .name = "..",
+                    .name_len = 2
+                };
+                
+                int8_t result;
+                syscall(SYS_GET_DIR_ENTRY, (uint32_t)&info_req, (uint32_t)&result, 0);
+                
+                if (result != 0) return 0;
+                current_inode = entry_info.inode;
+            }
+            component = strtok_r(NULL, "/", &saveptr);
+            continue;
+        }
+
+        struct EXT2DirectoryEntry entry_info;
+        struct EXT2DriverRequest info_req = {
+            .buf = &entry_info,
+            .buffer_size = sizeof(entry_info),
+            .parent_inode = current_inode,
+            .name = component,
+            .name_len = strlen(component)
+        };
+        
+        int8_t result;
+        syscall(SYS_GET_DIR_ENTRY, (uint32_t)&info_req, (uint32_t)&result, 0);
+        
+        if (result != 0) return 0;
+
+        char *next = strtok_r(NULL, "/", &saveptr);
+        if (next == NULL && is_file_ok) {
+            return entry_info.inode;
+        } else if (!(entry_info.file_type & EXT2_FT_DIR)) {
+            return 0;
+        }
+        
+        current_inode = entry_info.inode;
+        component = next;
+    }
+    
+    return current_inode;
+}
+
+char *get_filename_from_path(const char *path) {
+    const char *last_slash = strrchr(path, '/');
+    if (last_slash == NULL) return (char*)path;
+    return (char*)(last_slash + 1);
+}
+
+void get_parent_path(const char *path, char *parent_out) {
+    const char *filename = get_filename_from_path(path);
+    
+    if (filename == path) {
+        strcpy(parent_out, ".");
+        return;
+    }
+    
+    size_t parent_len = filename - path - 1;
+    if (parent_len == 0 && path[0] == '/') {
+        strcpy(parent_out, "/");
+    } else {
+        strncpy(parent_out, path, parent_len);
+        parent_out[parent_len] = '\0';
+    }
+}
+
+bool is_directory(uint32_t parent_inode, const char *name, int name_len) {
+    struct EXT2DirectoryEntry entry;
+    struct EXT2DriverRequest req = {
+        .buf = &entry,
+        .buffer_size = sizeof(entry),
+        .parent_inode = parent_inode,
+        .name = (char *)name,
+        .name_len = name_len
+    };
+    
+    int8_t result;
+    syscall(SYS_GET_DIR_ENTRY, (uint32_t)&req, (uint32_t)&result, 0);
+    
+    if (result != 0) return false;
+    return (entry.file_type & EXT2_FT_DIR) != 0;
 }

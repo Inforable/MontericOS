@@ -61,7 +61,28 @@ int cmd_help(int argc, char **argv);
 
 void process_command(char cmd_line[]);
 
-int process_path_components(char *path);
+/**
+ * Navigate to a directory/file specified by path and return its inode
+ * @param path The path to navigate (absolute or relative)
+ * @param start_inode The starting inode (usually state.current_dir_inode)
+ * @param is_file_ok If true, allows the last component to be a file
+ * @return The inode of the target directory/file, or 0 on failure
+ */
+uint32_t navigate_to_path(const char *path, uint32_t start_inode, bool is_file_ok);
+
+/**
+ * Extract the filename from a path
+ * @param path The full path
+ * @return Pointer to the filename part within the path
+ */
+char *get_filename_from_path(const char *path);
+
+/**
+ * Extract the parent directory path from a full path
+ * @param path The full path
+ * @param parent_out Buffer to store the parent path
+ */
+void get_parent_path(const char *path, char *parent_out);
 
 /**
  * @brief Normalizes file paths by handling multiple slashes and trailing slashes
@@ -69,6 +90,8 @@ int process_path_components(char *path);
  * @return Pointer to the normalized path (same buffer as input)
  */
 char* normalize_path(char* path);
+
+bool is_directory(uint32_t parent_inode, const char *name, int name_len);
 
 extern struct command commands[];
 

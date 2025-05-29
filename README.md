@@ -59,6 +59,11 @@ You're gonna need these bad boys:
    make build && make disk && make insert-shell && make insert-clock
    # if this fails, cry and try again
    ```
+5. Badapple IYKWIM:
+   ```bash
+   make insert-badapple
+   # beeg ass badapple 13MB is2g
+   ```
 
 ## Running montericOS (moment of truth)
 

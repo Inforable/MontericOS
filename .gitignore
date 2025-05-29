@@ -4,5 +4,7 @@
 kernel
 shell
 shell_elf
+clock
+clock_elf
 inserter
 storage.bin

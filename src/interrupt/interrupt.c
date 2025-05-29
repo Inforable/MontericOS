@@ -3,6 +3,7 @@
 #include "header/cpu/gdt.h"
 #include "header/driver/cmos.h"
 #include "header/driver/keyboard.h"
+#include "header/driver/speaker.h"
 #include "header/text/framebuffer.h"
 #include "header/filesystem/ext2.h"
 #include "header/process/process.h"
@@ -54,18 +55,20 @@ void activate_keyboard_interrupt(void)
 }
 
 struct TSSEntry _interrupt_tss_entry = {
-    .ss0  = GDT_KERNEL_DATA_SEGMENT_SELECTOR,
+    .ss0 = GDT_KERNEL_DATA_SEGMENT_SELECTOR,
 };
 
-void set_tss_kernel_current_stack(void) {
+void set_tss_kernel_current_stack(void)
+{
     uint32_t stack_ptr;
     // Reading base stack frame instead esp
-    __asm__ volatile ("mov %%ebp, %0": "=r"(stack_ptr) : /* <Empty> */);
+    __asm__ volatile("mov %%ebp, %0" : "=r"(stack_ptr) : /* <Empty> */);
     // Add 8 because 4 for ret address and other 4 is for stack_ptr variable
-    _interrupt_tss_entry.esp0 = stack_ptr + 8; 
+    _interrupt_tss_entry.esp0 = stack_ptr + 8;
 }
 
-void syscall(struct InterruptFrame frame) {
+void syscall(struct InterruptFrame frame)
+{
     /*
     Legends:
     #define SYS_READ 0                // Read File
@@ -85,187 +88,213 @@ void syscall(struct InterruptFrame frame) {
     !! JANGAN LUPA SAMAIN JUGA DI SYSCALL.H !!
     TODO: more syscall for shell convenience (move cursor, etc)
     */
-    switch (frame.cpu.general.eax) {
-        case SYS_READ:
-            *((int8_t*) frame.cpu.general.ecx) = read(
-                *(struct EXT2DriverRequest*) frame.cpu.general.ebx
-            );
-            break;
-        case SYS_READ_DIR:
-            *((int8_t*) frame.cpu.general.ecx) = read_directory(
-                (struct EXT2DriverRequest*) frame.cpu.general.ebx
-            );
-            break;
-        case SYS_WRITE:
-            *((int8_t*) frame.cpu.general.ecx) = write(
-                (struct EXT2DriverRequest*) frame.cpu.general.ebx
-            );
-            break;
-        case SYS_DELETE:
-            *((int8_t*) frame.cpu.general.ecx) = delete(
-                *(struct EXT2DriverRequest*) frame.cpu.general.ebx
-            );
-            break;
-        case SYS_GET_KEYBOARD:
-            get_keyboard_buffer((char*) frame.cpu.general.ebx);
-            break;
-        case SYS_PUTCHAR:
-            putc((char)(frame.cpu.general.ebx), frame.cpu.general.ecx);
-            break;
-        case SYS_PUTSTRING:
-            puts(
-                (char*) frame.cpu.general.ebx, 
-                frame.cpu.general.ecx, 
-                frame.cpu.general.edx
-            ); // Assuming puts() exist in kernel
-            break;
-        case SYS_ACTIVATE_KEYBOARD: 
-            keyboard_state_activate();
-            break;
-        case SYS_DEACTIVATE_KEYBOARD:
-            keyboard_state_deactivate();
-            break;
-        case SYS_GET_ENTRY_NAME:
-            *((char**) frame.cpu.general.ecx) = get_entry_name(
-                (struct EXT2DirectoryEntry*) frame.cpu.general.ebx
-            );
-            break;
-        case SYS_CLS:
-            framebuffer_clear();
-            framebuffer_set_cursor(0, 0);
-            break;
-        case SYS_GET_DIR_ENTRY:
+    switch (frame.cpu.general.eax)
+    {
+    case SYS_READ:
+        *((int8_t *)frame.cpu.general.ecx) = read(
+            *(struct EXT2DriverRequest *)frame.cpu.general.ebx);
+        break;
+    case SYS_READ_DIR:
+        *((int8_t *)frame.cpu.general.ecx) = read_directory(
+            (struct EXT2DriverRequest *)frame.cpu.general.ebx);
+        break;
+    case SYS_WRITE:
+        *((int8_t *)frame.cpu.general.ecx) = write(
+            (struct EXT2DriverRequest *)frame.cpu.general.ebx);
+        break;
+    case SYS_DELETE:
+        *((int8_t *)frame.cpu.general.ecx) = delete(
+            *(struct EXT2DriverRequest *)frame.cpu.general.ebx);
+        break;
+    case SYS_GET_KEYBOARD:
+        get_keyboard_buffer((char *)frame.cpu.general.ebx);
+        break;
+    case SYS_PUTCHAR:
+        putc((char)(frame.cpu.general.ebx), frame.cpu.general.ecx);
+        break;
+    case SYS_PUTSTRING:
+        puts(
+            (char *)frame.cpu.general.ebx,
+            frame.cpu.general.ecx,
+            frame.cpu.general.edx); // Assuming puts() exist in kernel
+        break;
+    case SYS_ACTIVATE_KEYBOARD:
+        keyboard_state_activate();
+        break;
+    case SYS_DEACTIVATE_KEYBOARD:
+        keyboard_state_deactivate();
+        break;
+    case SYS_GET_ENTRY_NAME:
+        *((char **)frame.cpu.general.ecx) = get_entry_name(
+            (struct EXT2DirectoryEntry *)frame.cpu.general.ebx);
+        break;
+    case SYS_CLS:
+        framebuffer_clear();
+        framebuffer_set_cursor(0, 0);
+        break;
+    case SYS_GET_DIR_ENTRY:
+    {
+        struct EXT2DriverRequest *req = (struct EXT2DriverRequest *)frame.cpu.general.ebx;
+        int8_t result = 2; // g ketemu
+        struct EXT2Inode dir_inode;
+        read_inode(req->parent_inode, &dir_inode);
+
+        if ((dir_inode.i_mode & 0xF000) != EXT2_S_IFDIR)
+        {
+            result = 1; // Bukan direktori
+        }
+        else
+        {
+            struct BlockBuffer dir_block;
+            read_blocks(&dir_block, dir_inode.i_block[0], 1);
+
+            uint32_t offset = 0;
+            while (offset < BLOCK_SIZE)
             {
-                struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
-                int8_t result = 2; // g ketemu
-                struct EXT2Inode dir_inode;
-                read_inode(req->parent_inode, &dir_inode);
-                
-                if ((dir_inode.i_mode & 0xF000) != EXT2_S_IFDIR) {
-                    result = 1; // Bukan direktori
-                } else {
-                    struct BlockBuffer dir_block;
-                    read_blocks(&dir_block, dir_inode.i_block[0], 1);
+                struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)(dir_block.buf + offset);
+                if (entry->inode == 0)
+                    break;
 
-                    uint32_t offset = 0;
-                    while (offset < BLOCK_SIZE) {
-                        struct EXT2DirectoryEntry* entry = (struct EXT2DirectoryEntry*)(dir_block.buf + offset);
-                        if (entry->inode == 0) break;
+                char *entry_name = get_entry_name(entry);
 
-                        char* entry_name = get_entry_name(entry);
-                        
-                        if (entry->name_len == req->name_len && 
-                            memcmp(entry_name, req->name, req->name_len) == 0) {
-                            memcpy(req->buf, entry, sizeof(struct EXT2DirectoryEntry));
-                            result = 0; // Success
-                            break;
-                        }
-                        offset += entry->rec_len;
-                        if (entry->rec_len == 0) break;
-                    }
-                }
-                *((int8_t*) frame.cpu.general.ecx) = result;
-            }
-            break;
-        case SYS_LIST_DIR:
-            {
-                struct EXT2DriverRequest* req = (struct EXT2DriverRequest*) frame.cpu.general.ebx;
-
-                struct EXT2Inode dir_inode;
-                read_inode(req->parent_inode, &dir_inode);
-                
-                if ((dir_inode.i_mode & EXT2_S_IFDIR) == 0) {
-                    *((int8_t*) frame.cpu.general.ecx) = 1; // Bukan direktori woii
+                if (entry->name_len == req->name_len &&
+                    memcmp(entry_name, req->name, req->name_len) == 0)
+                {
+                    memcpy(req->buf, entry, sizeof(struct EXT2DirectoryEntry));
+                    result = 0; // Success
                     break;
                 }
-                
-                struct BlockBuffer block_buf;
-                read_blocks(&block_buf, dir_inode.i_block[0], 1);
-                uint32_t copy_size = BLOCK_SIZE;
-                if (req->buffer_size < BLOCK_SIZE) {
-                    copy_size = req->buffer_size;
-                }
-                
-                memcpy(req->buf, block_buf.buf, copy_size);
-                
-                *((int8_t*) frame.cpu.general.ecx) = 0;
+                offset += entry->rec_len;
+                if (entry->rec_len == 0)
+                    break;
             }
+        }
+        *((int8_t *)frame.cpu.general.ecx) = result;
+    }
+    break;
+    case SYS_LIST_DIR:
+    {
+        struct EXT2DriverRequest *req = (struct EXT2DriverRequest *)frame.cpu.general.ebx;
+
+        struct EXT2Inode dir_inode;
+        read_inode(req->parent_inode, &dir_inode);
+
+        if ((dir_inode.i_mode & EXT2_S_IFDIR) == 0)
+        {
+            *((int8_t *)frame.cpu.general.ecx) = 1; // Bukan direktori woii
             break;
-        case SYS_EXIT:
-            {
-                int exit_code = (int)frame.cpu.general.ebx; // Exit code dari parameter
-                process_exit(exit_code);
-                
-                // Switch ke proses berikutnya atau kembali ke shell
-                scheduler_switch_to_next_process();
-                
-                // Set return value (tidak akan pernah tercapai untuk proses yang exit)
-                *((int8_t*) frame.cpu.general.ecx) = 0;
-                break;
-            }
-        case SYS_CREATE:
-            {
-                struct EXT2DriverRequest* request = 
-                    (struct EXT2DriverRequest*)frame.cpu.general.ebx;
+        }
 
-                int32_t result = process_create_user_process(*request);
-                *((int8_t*) frame.cpu.general.ecx) = result? -1 : 0;
-                break;
-            }
-        case SYS_TERMINATE:
-            {
-                uint32_t pid = frame.cpu.general.ebx;
-                bool destroy_result = process_destroy(pid);
-                *((int8_t*) frame.cpu.general.ecx) = destroy_result ? 0 : -1;
-                break;
-            }
-        case SYS_SHOW:
-            {
-                struct ProcessInfo* info_buffer = (struct ProcessInfo*)frame.cpu.general.ebx;
-                uint32_t max_count = frame.cpu.general.ecx;
-                uint32_t* actual_count = (uint32_t*)frame.cpu.general.edx;
-                int32_t result = process_get_info_list(info_buffer, max_count, actual_count);
-                *((int8_t*) frame.cpu.general.ecx) = result;
-                break;
-            }
-        // Tambahkan di syscall handler:
-        case SYS_GET_TIME:
-            {
-                struct CMOSTime* time_buffer = (struct CMOSTime*)frame.cpu.general.ebx;
-                cmos_get_time(time_buffer);
-                *((int8_t*)frame.cpu.general.ecx) = 0; // Success
-                break;
-            }
+        struct BlockBuffer block_buf;
+        read_blocks(&block_buf, dir_inode.i_block[0], 1);
+        uint32_t copy_size = BLOCK_SIZE;
+        if (req->buffer_size < BLOCK_SIZE)
+        {
+            copy_size = req->buffer_size;
+        }
 
-        case SYS_GET_DATE:
-            {
-                struct CMOSDate* date_buffer = (struct CMOSDate*)frame.cpu.general.ebx;
-                cmos_get_date(date_buffer);
-                *((int8_t*)frame.cpu.general.ecx) = 0; // Success
-                break;
-            }
-        case SYS_GET_PROCESS_NAME:
-            {
-                uint32_t pid = frame.cpu.general.ebx;
-                char* user_buffer = (char*)frame.cpu.general.ecx;
-                char* process_name = process_get_name_by_pid(pid);
-                if (process_name) {
-                    uint32_t name_len = strlen(process_name);
-                    uint32_t copy_len = name_len < 16 ? name_len : 15;
-                    memcpy(user_buffer, process_name, copy_len);
-                    user_buffer[copy_len] = '\0';
-                    *((int8_t*)frame.cpu.general.edx) = 0;
-                } else {
-                    *((int8_t*)frame.cpu.general.edx) = -1;
-                }
-                break;
-            }
-        case SYS_SHOW_COCK:
-            {
-                int pos = frame.cpu.general.ecx;
-                framebuffer_write(CLOCK_ROW, pos, (char)frame.cpu.general.ebx, BIOS_MAGENTA, BIOS_BLACK);
-                break;
-            }
+        memcpy(req->buf, block_buf.buf, copy_size);
+
+        *((int8_t *)frame.cpu.general.ecx) = 0;
+    }
+    break;
+    case SYS_EXIT:
+    {
+        int exit_code = (int)frame.cpu.general.ebx; // Exit code dari parameter
+        process_exit(exit_code);
+
+        // Switch ke proses berikutnya atau kembali ke shell
+        scheduler_switch_to_next_process();
+
+        // Set return value (tidak akan pernah tercapai untuk proses yang exit)
+        *((int8_t *)frame.cpu.general.ecx) = 0;
+        break;
+    }
+    case SYS_CREATE:
+    {
+        struct EXT2DriverRequest *request =
+            (struct EXT2DriverRequest *)frame.cpu.general.ebx;
+
+        int32_t result = process_create_user_process(*request);
+        *((int8_t *)frame.cpu.general.ecx) = result ? -1 : 0;
+        break;
+    }
+    case SYS_TERMINATE:
+    {
+        uint32_t pid = frame.cpu.general.ebx;
+        bool destroy_result = process_destroy(pid);
+        *((int8_t *)frame.cpu.general.ecx) = destroy_result ? 0 : -1;
+        break;
+    }
+    case SYS_SHOW:
+    {
+        struct ProcessInfo *info_buffer = (struct ProcessInfo *)frame.cpu.general.ebx;
+        uint32_t max_count = frame.cpu.general.ecx;
+        uint32_t *actual_count = (uint32_t *)frame.cpu.general.edx;
+        int32_t result = process_get_info_list(info_buffer, max_count, actual_count);
+        *((int8_t *)frame.cpu.general.ecx) = result;
+        break;
+    }
+    // Tambahkan di syscall handler:
+    case SYS_GET_TIME:
+    {
+        struct CMOSTime *time_buffer = (struct CMOSTime *)frame.cpu.general.ebx;
+        cmos_get_time(time_buffer);
+        *((int8_t *)frame.cpu.general.ecx) = 0; // Success
+        break;
+    }
+
+    case SYS_GET_DATE:
+    {
+        struct CMOSDate *date_buffer = (struct CMOSDate *)frame.cpu.general.ebx;
+        cmos_get_date(date_buffer);
+        *((int8_t *)frame.cpu.general.ecx) = 0; // Success
+        break;
+    }
+    case SYS_GET_PROCESS_NAME:
+    {
+        uint32_t pid = frame.cpu.general.ebx;
+        char *user_buffer = (char *)frame.cpu.general.ecx;
+        char *process_name = process_get_name_by_pid(pid);
+        if (process_name)
+        {
+            uint32_t name_len = strlen(process_name);
+            uint32_t copy_len = name_len < 16 ? name_len : 15;
+            memcpy(user_buffer, process_name, copy_len);
+            user_buffer[copy_len] = '\0';
+            *((int8_t *)frame.cpu.general.edx) = 0;
+        }
+        else
+        {
+            *((int8_t *)frame.cpu.general.edx) = -1;
+        }
+        break;
+    }
+    case SYS_SHOW_COCK:
+    {
+        int pos = frame.cpu.general.ecx;
+        framebuffer_write(CLOCK_ROW, pos, (char)frame.cpu.general.ebx, BIOS_MAGENTA, BIOS_BLACK);
+        break;
+    }
+    case SYS_SPEAKER_PLAY:
+    {
+        uint32_t frequency = frame.cpu.general.ebx;
+        speaker_play_tone(frequency);
+        *((int8_t *)frame.cpu.general.ecx) = 0; // Success
+        break;
+    }
+    case SYS_SPEAKER_STOP:
+    {
+        speaker_stop();
+        *((int8_t *)frame.cpu.general.ecx) = 0; // Success
+        break;
+    }
+    case SYS_SPEAKER_BEEP:
+    {
+        speaker_beep();
+        *((int8_t *)frame.cpu.general.ecx) = 0; // Success
+        break;
+    }
     }
 }
 

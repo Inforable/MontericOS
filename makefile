@@ -19,15 +19,15 @@ LFLAGS        = -T $(SOURCE_FOLDER)/linker.ld -melf_i386
 
 
 run:
-	qemu-system-i386 -s -S -drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso -audiodev pa,id=audio0 -machine pcspk-audiodev=audio0
+	qemu-system-i386 -m 1024M -s -S -drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso -audiodev pa,id=audio0 -machine pcspk-audiodev=audio0
 
 # Alternative run with different audio backend (if pulseaudio doesn't work)
 run-alsa:
-	qemu-system-i386 -s -S -drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso -audiodev alsa,id=audio0 -machine pcspk-audiodev=audio0
+	qemu-system-i386 -m 1024M -s -S -drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso -audiodev alsa,id=audio0 -machine pcspk-audiodev=audio0
 
 # Run without debug mode (for better audio performance)
 run-audio:
-	qemu-system-i386 -drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso -audiodev pa,id=audio0 -machine pcspk-audiodev=audio0
+	qemu-system-i386 -m 1024M -drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk -cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso -audiodev pa,id=audio0 -machine pcspk-audiodev=audio0
 
 # run sample image
 run-sample:
@@ -74,7 +74,7 @@ iso: kernel
 	@rm -r $(OUTPUT_FOLDER)/iso/
 
 disk:
-	@qemu-img create -f raw $(OUTPUT_FOLDER)/$(DISK_NAME).bin 4M
+	@qemu-img create -f raw $(OUTPUT_FOLDER)/$(DISK_NAME).bin 32M
 
 inserter:
 	@$(CC) -Wno-builtin-declaration-mismatch -g -I$(SOURCE_FOLDER) \
@@ -102,11 +102,12 @@ user-shell:
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/kill.c -o kill.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/exec.c -o exec.o
 	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/ps.c -o ps.o
+	@$(CC)  $(CFLAGS) -fno-pie $(SOURCE_FOLDER)/user/commands/badapple.c -o badapple.o
 	@$(LIN) -T $(SOURCE_FOLDER)/user/user-linker.ld -melf_i386 --oformat=binary \
-		crt0.o user-shell.o string.o stdio.o command.o cd.o ls.o clear.o mkdir.o cat.o help.o find.o cp.o rm.o mv.o exec.o kill.o ps.o -o $(OUTPUT_FOLDER)/shell
+		crt0.o user-shell.o string.o stdio.o command.o cd.o ls.o clear.o mkdir.o cat.o help.o find.o cp.o rm.o mv.o exec.o kill.o ps.o badapple.o -o $(OUTPUT_FOLDER)/shell
 	@echo Linking object shell object files and generate flat binary...
 	@$(LIN) -T $(SOURCE_FOLDER)/user/user-linker.ld -melf_i386 --oformat=elf32-i386 \
-		crt0.o user-shell.o string.o stdio.o command.o cd.o ls.o clear.o mkdir.o cat.o help.o find.o cp.o rm.o mv.o exec.o kill.o ps.o -o $(OUTPUT_FOLDER)/shell_elf
+		crt0.o user-shell.o string.o stdio.o command.o cd.o ls.o clear.o mkdir.o cat.o help.o find.o cp.o rm.o mv.o exec.o kill.o ps.o badapple.o -o $(OUTPUT_FOLDER)/shell_elf
 	@echo Linking object shell object files and generate ELF32 for debugging...
 	@size --target=binary $(OUTPUT_FOLDER)/shell
 	@rm -f *.o
@@ -114,6 +115,10 @@ user-shell:
 insert-shell: inserter user-shell
 	@echo Inserting shell into root directory...
 	@cd $(OUTPUT_FOLDER); ./inserter shell 2 $(DISK_NAME).bin
+
+insert-badapple:
+	@echo Inserting shell into root directory...
+	@cd $(OUTPUT_FOLDER); ./inserter badapple 2 $(DISK_NAME).bin
 
 clock:
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/crt0.s -o crt0.o

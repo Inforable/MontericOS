@@ -77,6 +77,8 @@ char* strtok_r(char *str, const char *delim, char **saveptr);
 
 char* itoa(int num, char *str, int base);
 
+int atoi(const char *str);
+
 size_t strspn(const char *str, const char *accept);
 
 size_t strcspn(const char *str, const char *reject);

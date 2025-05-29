@@ -53,41 +53,52 @@ void scheduler_switch_to_next_process(void) {
     5. kalo gk ketemu ya emang gk ada proses yg jalan -> balik ke shell
     */
     struct ProcessControlBlock* current_running_pcb = process_get_current_running_pcb_pointer();
-    if (current_running_pcb != NULL && current_running_pcb->metadata.state != Terminated)
-    current_running_pcb->metadata.state = Waiting; // pause yg skrg
+
+    if (current_running_pcb != NULL && current_running_pcb->metadata.state != Terminated) {
+        current_running_pcb->metadata.state = Waiting;
+    }
+
     /* tar contextnya di switch ke mana jir */
     int start_idx = 0;
+    bool found = false;
 
     if (current_running_pcb != NULL) {
         for (int i = 0; i < PROCESS_COUNT_MAX; ++i) {
             if (&_process_list[i] == current_running_pcb) {
-                start_idx = (i) % PROCESS_COUNT_MAX; // startnya di sini
+                start_idx = i; // startnya di sini
                 break;
             }
         }
     }
 
     /* okeh context switch ternyata di sini */
-    int next = start_idx + 1;
-    while(1) {
-        if (next == start_idx) break;
+    int next = (start_idx + 1) % PROCESS_COUNT_MAX;
+    for (int count = 0; count < PROCESS_COUNT_MAX; count++) {
         if (_process_list[next].metadata.state == Waiting) {
-            _process_list[start_idx].metadata.state = Waiting; // set ke waiting
-            _process_list[next].metadata.state = Active; // set ke active
+            _process_list[next].metadata.state = Active;
+            found = true;
             break;
         }
         next = (next + 1) % PROCESS_COUNT_MAX;
     }
 
-    if (next == start_idx) { // gak ada proses yg jalan balik lagi ke shell
-        current_running_pcb->metadata.state = Active;
-        paging_use_page_directory(current_running_pcb->context.page_directory_virtual_addr);
-        process_context_switch(current_running_pcb->context);
-    } 
-    else {
-        _process_list[next].metadata.state = Active;
+    if (found) {
+        // Switch ke process yang ditemukan
         paging_use_page_directory(_process_list[next].context.page_directory_virtual_addr);
         process_context_switch(_process_list[next].context);
+    } else {
+        // **FALLBACK**: Tidak ada process aktif, kembali ke kernel/shell
+        scheduler_cleanup_terminated_processes(); // Cleanup sekarang
+        
+        // Switch ke kernel page directory (biasanya index 0 atau kernel default)
+        // Dan restart shell atau idle process
+        
+        // Option 1: Restart shell process
+        // create_shell_process();
+        
+        // Option 2: Halt sistem dengan aman
+        paging_use_page_directory(_process_list[0].context.page_directory_virtual_addr);
+        process_context_switch(_process_list[0].context);
     }
 }
 
@@ -95,7 +106,7 @@ void scheduler_cleanup_terminated_processes(void) {
     for (int i = 0; i < PROCESS_COUNT_MAX; ++i) {
         if (_process_list[i].metadata.state == Terminated) {
             // Reset PCB untuk reuse
-            _process_list[i].metadata.pid = 0;
+            _process_list[i].metadata.pid = PROCESS_COUNT_MAX+1;
             _process_list[i].metadata.state = Inactive;
             _process_list[i].metadata.process_name[0] = '\0';
             

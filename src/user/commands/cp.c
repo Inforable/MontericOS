@@ -5,20 +5,11 @@
 #include "header/stdlib/stdio.h"
 #include <stdbool.h>
 
-#define CP_BUFFER_SIZE 4096
-#define MAX_PATH_LENGTH 256
-#define MAX_ENTRIES 64
-
 typedef struct {
   bool recursive;
   bool interactive;
   bool verbose;
 } CpFlags;
-
-typedef struct {
-  char name[256];
-  bool is_directory;
-} DirectoryEntry;
 
 bool confirm_overwrite(const char *path) {
   fputs("cp: overwrite '", stdout);
@@ -30,74 +21,6 @@ bool confirm_overwrite(const char *path) {
   fputs("\n", stdout);
   
   return (key == 'y' || key == 'Y');
-}
-
-bool path_exists(const char *path, bool *is_dir) {
-  char parent_path[MAX_PATH_LENGTH];
-  get_parent_path(path, parent_path);
-  
-  uint32_t parent_inode = navigate_to_path(parent_path, state.current_dir_inode, false);
-  if (parent_inode == 0) return false;
-  
-  char *filename = get_filename_from_path(path);
-  
-  struct EXT2DirectoryEntry entry;
-  struct EXT2DriverRequest req = {
-    .buf = &entry,
-    .buffer_size = sizeof(entry),
-    .parent_inode = parent_inode,
-    .name = filename,
-    .name_len = strlen(filename)
-  };
-  
-  int8_t result;
-  syscall(SYS_GET_DIR_ENTRY, (uint32_t)&req, (uint32_t)&result, 0);
-  
-  if (result != 0) return false;
-  
-  *is_dir = (entry.file_type & EXT2_FT_DIR) != 0;
-  return true;
-}
-
-int list_directory(uint32_t dir_inode, DirectoryEntry *entries, int max_entries) {
-  uint8_t dir_data[4096];
-  struct EXT2DriverRequest req = {
-    .buf = dir_data,
-    .buffer_size = sizeof(dir_data),
-    .parent_inode = dir_inode
-  };
-  
-  int8_t result;
-  syscall(SYS_LIST_DIR, (uint32_t)&req, (uint32_t)&result, 0);
-  
-  if (result != 0) return -1;
-  
-  int count = 0;
-  uint32_t offset = 0;
-  
-  while (count < max_entries) {
-    struct EXT2DirectoryEntry *entry = (struct EXT2DirectoryEntry *)(dir_data + offset);
-    if (entry->rec_len == 0) break;
-    
-    if (entry->inode != 0) {
-      char *name;
-      syscall(SYS_GET_ENTRY_NAME, (uint32_t)entry, (uint32_t)&name, 0);
-
-      if (!(entry->name_len == 1 && name[0] == '.') && 
-          !(entry->name_len == 2 && name[0] == '.' && name[1] == '.')) {
-        
-        strncpy(entries[count].name, name, entry->name_len);
-        entries[count].name[entry->name_len] = '\0';
-        entries[count].is_directory = (entry->file_type & EXT2_FT_DIR) != 0;
-        count++;
-      }
-    }
-    
-    offset += entry->rec_len;
-    if (offset >= 4096) break;
-  }
-  
-  return count;
 }
 
 int copy_file(const char *src_path, const char *dest_path, CpFlags *flags) {
@@ -142,7 +65,7 @@ int copy_file(const char *src_path, const char *dest_path, CpFlags *flags) {
     }
   }
 
-  char buffer[CP_BUFFER_SIZE];
+  char buffer[DISK_SIZE];
   struct EXT2DriverRequest read_req = {
     .buf = buffer,
     .buffer_size = sizeof(buffer),

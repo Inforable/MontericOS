@@ -8,6 +8,8 @@
 #include "header/stdlib/stdio.h"
 
 #define MAX_ARGS 16
+#define MAX_PATH_LENGTH 256
+#define MAX_ENTRIES 64
 
 // Built-in command signature: argc/argv as in main()
 typedef int (*cmd_fn)(int argc, char **argv);
@@ -20,6 +22,11 @@ struct command
     const char *description;
     const char *usage;
 };
+
+typedef struct {
+  char name[256];
+  bool is_directory;
+} DirectoryEntry;
 
 // --- Prototypes for all built-ins (to be implemented in src/commands/*.c) ---
 
@@ -94,6 +101,10 @@ void get_parent_path(const char *path, char *parent_out);
 char* normalize_path(char* path);
 
 bool is_directory(uint32_t parent_inode, const char *name, int name_len);
+
+int list_directory(uint32_t dir_inode, DirectoryEntry *entries, int max_entries);
+
+bool path_exists(const char *path, bool *is_dir);
 
 extern struct command commands[];
 

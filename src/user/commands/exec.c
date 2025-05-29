@@ -4,38 +4,41 @@
 
 int cmd_exec(int argc, char** argv) {
     if (argc < 1) {
-        fputs("Usage: exec <program_name>", stderr);
+        fputs("Usage: exec <program_name>\n", stderr);
         return 1;
     }
     
-    char* name = argv[0];
-    char program_name[256];
-    memcpy(program_name, name, strlen(name));
-    program_name[strlen(name)] = '\0'; // Null-terminate the program name
+    char parent_path[MAX_LINE_LENGTH];
+    get_parent_path(argv[0], parent_path);
+    
+    uint32_t parent_inode = navigate_to_path(parent_path, state.current_dir_inode, false);
+    if (parent_inode == 0) {
+        fputs("Error: Invalid path - directory not found\n", stderr);
+        return 1;
+    }
 
-    // Read executable file from filesystem
+    char* program_name = get_filename_from_path(argv[0]);
+    
     struct EXT2DriverRequest request = {0};
-    static char file_buffer[32768]; // 32KB buffer for executable
+    static char file_buffer[32768];
     int8_t read_result;
     
-    request.parent_inode = state.current_dir_inode;
+    request.parent_inode = parent_inode;
     request.name = program_name;
     request.name_len = strlen(program_name);
     request.buf = file_buffer;
     request.buffer_size = sizeof(file_buffer);
     
-    // Try to read the file
     syscall(SYS_READ, (uint32_t)&request, (uint32_t)&read_result, 0);
     
     if (read_result != 0) {
-        fputs("Error: Cannot read executable file", stderr);
+        fputs("Error: Cannot read executable file\n", stderr);
         return -1;
     }
     
-    // Create process using the loaded executable
     static struct EXT2DriverRequest create_request;
     create_request.name = program_name;
-    create_request.parent_inode = state.current_dir_inode;
+    create_request.parent_inode = parent_inode;
     create_request.name_len = strlen(program_name);
     create_request.buf = file_buffer;
     create_request.buffer_size = request.buffer_size;

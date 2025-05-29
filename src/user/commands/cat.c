@@ -28,14 +28,29 @@ int cmd_cat(int argc, char **argv)
         return 1; // Return error code
     }
 
+    char parent_path[MAX_LINE_LENGTH];
+    get_parent_path(argv[0], parent_path);
+
+    // Navigasi ke direktori induk
+    uint32_t parent_inode = navigate_to_path(parent_path, state.current_dir_inode, false);
+    if (parent_inode == 0)
+    {
+        fputs("Error: Invalid path - directory not found\n", stderr);
+        return 1;
+    }
+
+    // Ambil nama file dari path
+    char *filename = get_filename_from_path(argv[0]);
+
+    // Baca file
     struct EXT2DriverRequest request;
-    static char buffer[4096]; // Buffer statis untuk menghindari masalah pada stack
+    static char buffer[DISK_SIZE]; // Buffer statis untuk menghindari masalah pada stack
 
     request.buf = buffer;
     request.buffer_size = sizeof(buffer);
-    request.name = argv[0];
-    request.name_len = strlen(argv[0]);
-    request.parent_inode = state.current_dir_inode;
+    request.name = filename;
+    request.name_len = strlen(filename);
+    request.parent_inode = parent_inode;
 
     int8_t result;
     syscall(SYS_READ, (uint32_t)&request, (uint32_t)&result, 0);

@@ -73,9 +73,13 @@ char* strrchr(const char *str, int c);
 
 char* strtok(char *str, const char *delim);
 
+char* strtok_r(char *str, const char *delim, char **saveptr);
+
 char* itoa(int num, char *str, int base);
 
 size_t strspn(const char *str, const char *accept);
+
+size_t strcspn(const char *str, const char *reject);
 
 char *strpbrk(const char *str, const char *accept);
 

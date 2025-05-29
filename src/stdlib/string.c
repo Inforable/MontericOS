@@ -131,6 +131,22 @@ size_t strspn(const char *str, const char *accept) {
     return count;
 }
 
+size_t strcspn(const char *s, const char *reject) {
+    const char *p;
+    const char *r;
+    size_t count = 0;
+    
+    for (p = s; *p != '\0'; ++p) {
+        for (r = reject; *r != '\0'; ++r) {
+            if (*p == *r)
+                return count;
+        }
+        ++count;
+    }
+    
+    return count;
+}
+
 char *strpbrk(const char *str, const char *accept) {
     while (*str) {
         const char *a = accept;
@@ -157,6 +173,28 @@ char* strtok(char *str, const char *delim) {
     if (str) *str++ = '\0';
     last = str;
     return start;
+}
+
+char *strtok_r(char *str, const char *delim, char **saveptr) {
+    char *token_start;
+    char *token_end;
+    if (str == NULL) {
+        str = *saveptr;
+    }
+    str += strspn(str, delim);
+    if (*str == '\0') {
+        *saveptr = str;
+        return NULL;
+    }
+    token_start = str;
+    token_end = str + strcspn(str, delim);
+    if (*token_end != '\0') {
+        *token_end = '\0';
+        *saveptr = token_end + 1;
+    } else {
+        *saveptr = token_end;
+    }
+    return token_start;
 }
 
 char* itoa(int num, char *str, int base) {

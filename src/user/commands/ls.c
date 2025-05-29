@@ -33,8 +33,8 @@ int cmd_ls(int argc, char **argv) {
         .buf = &dir_inode_info,
         .parent_inode = dir_inode,
         .buffer_size = sizeof(dir_inode_info),
-        .name = path,
-        .name_len = strlen(path),
+        .name = ".",
+        .name_len = 1,
         .is_directory = true
     };
     

@@ -43,20 +43,20 @@ int cmd_kill(int argc, char** argv) {
     
     // Terminate the process using SYS_TERMINATE syscall
     int8_t result;
-    char* pid_name;
-    syscall(SYS_TERMINATE, pid, (uint32_t)&result, 0);
+    char pid_name[16];
     syscall(SYS_GET_PROCESS_NAME, pid, (uint32_t)&pid_name, (uint32_t)&result);
+    syscall(SYS_TERMINATE, pid, (uint32_t)&result, 0);
 
     if (result == 0) {
         set_text_color(stdout, BIOS_WHITE);
         fputs("Process ", stdout);
         fputs(pid_name, stdout);
-        fputs("terminated successfully\n", stdout); 
+        fputs(" terminated successfully\n", stdout); 
         return 0;
     } else {
         fputs("Error: Failed to terminate process ", stderr);
         fputs(pid_name, stderr);
-        fputs("(PID not found or access denied)\n", stderr);
+        fputs(" (PID not found or access denied)\n", stderr);
         return 1;
     }
 }

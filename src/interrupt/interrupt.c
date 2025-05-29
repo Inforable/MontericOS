@@ -247,13 +247,16 @@ void syscall(struct InterruptFrame frame) {
         case SYS_GET_PROCESS_NAME:
             {
                 uint32_t pid = frame.cpu.general.ebx;
+                char* user_buffer = (char*)frame.cpu.general.ecx;
                 char* process_name = process_get_name_by_pid(pid);
                 if (process_name) {
-                    *((char**)frame.cpu.general.ecx) = process_name;
-                    *((int8_t*)frame.cpu.general.edx) = 0; // Success
+                    uint32_t name_len = strlen(process_name);
+                    uint32_t copy_len = name_len < 16 ? name_len : 15;
+                    memcpy(user_buffer, process_name, copy_len);
+                    user_buffer[copy_len] = '\0';
+                    *((int8_t*)frame.cpu.general.edx) = 0;
                 } else {
-                    *((char**)frame.cpu.general.ecx) = NULL;
-                    *((int8_t*)frame.cpu.general.edx) = -1; // Not found
+                    *((int8_t*)frame.cpu.general.edx) = -1;
                 }
                 break;
             }

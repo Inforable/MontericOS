@@ -55,8 +55,8 @@ void int_to_string(int num, char* str) {
 }
 
 int cmd_bad_apple(int argc, char **argv) {
-    uint8_t buffer[2*1024*1024];  // Buffer to read file content up to 2MB
-    // TODO : make it able to read whole file zzz
+    uint8_t buffer[3*1024*1024];  // Buffer to read file content up to 3MB
+    // TODO : make it able to read whole file
     int fps = 10;  // Default FPS
     
     if (argc > 0) {

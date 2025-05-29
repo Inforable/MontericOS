@@ -3,7 +3,7 @@
 #include "header/user/colors.h"
 #include "header/cpu/portio.h"
 #include "header/text/framebuffer.h"
-#include "header/driver/cmos.h"  // Add this include
+#include "header/driver/cmos.h"
 
 void sleep(int seconds) {
     for (int i = 0; i < seconds * 10000; i++) {
@@ -35,7 +35,6 @@ int main() {
         time_str[7] = '0' + (time_data.seconds % 10);
         time_str[8] = '\0';
         
-        // Display the time string
         syscall(SYS_SHOW_COCK, (uint32_t)time_str[0], 69, 0);
         syscall(SYS_SHOW_COCK, (uint32_t)time_str[1], 70, 0);
         syscall(SYS_SHOW_COCK, (uint32_t)time_str[2], 71, 0);

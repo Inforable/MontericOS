@@ -15,6 +15,7 @@ struct command commands[] = {
     {"kill", cmd_kill, "Terminate process by PID", "kill <pid>"},
     {"ps", cmd_ps, "Display running processes", "ps"},
     {"help", cmd_help, "Display help information for commands", "help [command_name]"},
+    {"badapple", cmd_bad_apple, "Play Bad Apple animation", "badapple [-fps <frames per second>]"},
     {NULL, NULL, NULL, NULL}
 };
 

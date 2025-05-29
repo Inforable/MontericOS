@@ -8,6 +8,8 @@
 #include "header/driver/disk.h"
 #include "header/stdlib/string.h"
 
+#define DISK_SPACE_IN_MB 32
+
 // Global variable
 uint8_t *image_storage;
 uint8_t *file_buffer;
@@ -45,11 +47,11 @@ int main(int argc, char *argv[]) {
     }
 
     // Read storage into memory, requiring 4 MB memory
-    image_storage = malloc(4*1024*1024);
-    file_buffer   = malloc(4*1024*1024);
-    read_buffer   = malloc(4*1024*1024);
+    image_storage = malloc(DISK_SPACE_IN_MB*1024*1024);
+    file_buffer   = malloc(DISK_SPACE_IN_MB*1024*1024);
+    read_buffer   = malloc(DISK_SPACE_IN_MB*1024*1024);
     FILE *fptr    = fopen(argv[3], "r");
-    fread(image_storage, 4*1024*1024, 1, fptr);
+    fread(image_storage, DISK_SPACE_IN_MB*1024*1024, 1, fptr);
     fclose(fptr);
 
     // Read target file, assuming file is less than 4 MiB
@@ -58,7 +60,7 @@ int main(int argc, char *argv[]) {
     if (fptr_target == NULL)
         filesize = 0;
     else {
-        fread(file_buffer, 4*1024*1024, 1, fptr_target);
+        fread(file_buffer, DISK_SPACE_IN_MB*1024*1024, 1, fptr_target);
         fseek(fptr_target, 0, SEEK_END);
         filesize = ftell(fptr_target);
         fclose(fptr_target);

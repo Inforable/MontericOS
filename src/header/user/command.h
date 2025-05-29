@@ -68,6 +68,8 @@ int cmd_help(int argc, char **argv);
 
 int cmd_ps(int argc, char **argv);
 
+int cmd_bad_apple(int argc, char **argv);
+
 void process_command(char cmd_line[]);
 
 /**

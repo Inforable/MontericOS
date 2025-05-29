@@ -1,68 +1,75 @@
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/RYoGTaJ4)
 
-# montericOS
+# montericOS 💀
 
-A simple operating system implementation for IF2130 - Sistem Operasi 2025.
+yo what's good fam, this is our attempt at making an OS for IF2130 (pls don't fail us pak dosen 🙏)
 
-## About
+## About (kinda sus ngl)
 
-montericOS is an educational operating system project developed as part of the Operating Systems course (IF2130) at Institut Teknologi Bandung. This project demonstrates fundamental OS concepts including process management, memory management, file systems, and kernel development.
+montericOS is basically us trying not to fail Operating Systems class at ITB. We're out here pretending we know what we're doing with kernels and stuff. Spoiler alert: we don't 💀
 
-## Features
+Features we ~~copied from StackOverflow~~ implemented ourselves:
 
-- **Kernel Development**: Basic kernel implementation with system calls
-- **Process Management**: Process creation, scheduling, and termination
-- **Memory Management**: Virtual memory and paging system
-- **File System**: Simple file system implementation
-- **Shell Interface**: Basic command-line interface
-- **Device Drivers**: Basic I/O device management
+- Kernel that somehow works (don't ask how)
+- Process management (processes go brrr)
+- Memory management (malloc? never heard of her)
+- File system (files do be existing)
+- Shell that's more broken than our sleep schedule
+- Device drivers (they drive... somewhere)
 
-## Prerequisites
+## Prerequisites (good luck bestie)
 
-- GCC Cross-Compiler
-- NASM (Netwide Assembler)
-- QEMU (for emulation)
-- Make
-- Git
+You're gonna need these bad boys:
 
-## Installation & Setup
+- GCC Cross-Compiler (cross your fingers it works)
+- NASM (not NSFW, unfortunately)
+- QEMU (cute emulator uwu)
+- Make (make it make sense)
+- Git (git gud scrub)
 
-1. Clone the repository:
+## Installation & Setup (pain incoming)
+
+1. Clone this disaster:
 
    ```bash
    git clone <repository-url>
    cd os-2025-montericos
+   # prepare for suffering
    ```
 
-2. Install required dependencies:
+2. Install dependencies (RIP your disk space):
 
    ```bash
-   # On Ubuntu/Debian
+   # Ubuntu/Debian users (based)
    sudo apt update
    sudo apt install build-essential nasm qemu-system-x86 qemu-utils
 
-   # On macOS (using Homebrew)
+   # macOS users (kinda cringe but ok)
    brew install nasm qemu
    ```
-3. (Optional) Clean the object files first:
+
+3. Clean up your mess first (optional but recommended):
+
    ```bash
-   make clean
+   make clean  # clean your room too while you're at it
    ```
 
-4. Build the operating system:
+4. Build this monstrosity:
    ```bash
    make build && make disk && make insert-shell && make insert-clock
+   # if this fails, cry and try again
    ```
 
-## Running montericOS
+## Running montericOS (moment of truth)
 
-To run montericOS in QEMU emulator:
+Cross your fingers and run:
 
 ```bash
 make run
+# if you see a kernel panic, that's feature not a bug 😎
 ```
 
-## Project Structure
+## Project Structure (organized chaos)
 
 ```
 os-2025-montericos/
@@ -153,41 +160,46 @@ os-2025-montericos/
         └── user-shell.c
 ```
 
-## 🎯 Usage
+## Usage (if it even works lol)
 
-Once montericOS boots, you can use the following basic commands:
+Commands that might work (no guarantees):
 
-- `ls` - List files and directories
-- `cat <filename>` - Display file contents
-- `mkdir <dirname>` - Create directory
-- `rm <filename>` - Remove file
-- `ps` - Show running processes
-- `help` - Display available commands
-- `clear` - Clear screen
-- `exec` - Execute binary files
+- `ls` - shows your files (if you have any)
+- `cat <filename>` - cat goes meow 🐱
+- `mkdir <dirname>` - make directory go brrr
+- `rm <filename>` - delete your problems away
+- `ps` - PlayStation? nah, processes
+- `help` - helps you cope with life
+- `clear` - clears screen but not your depression
+- `exec` - execute order 66
 
-## 👥 Team - montericOS
+## Team - montericOS (the usual suspects)
 
-This project is developed by:
+The absolute legends behind this masterpiece:
 
-- Frederiko Eldad Mugiyono - 13523147 - MVP COOOO
-- Naufarrel Zhafif Abhista - 13523149 - Izin ngeco-ck
-- Hasri Fayadh Muqaffa - 13523156 - bang mv gmn bang
-- I Made Wiweka Putera - 13523160 - info ngetik kibrot
+- Frederiko Eldad Mugiyono - 13523147 - MVP COOOO (Ohio final boss 💀) [definitely didn't procrastinate]
+- Naufarrel Zhafif Abhista - 13523149 - Izin ngeco-ck (sigma grindset fr fr 🗿) [caffeine addiction intensifies]
+- Hasri Fayadh Muqaffa - 13523156 - bang mv gmn bang (L + ratio) [still figuring out mv command]
+- I Made Wiweka Putera - 13523160 - info ngetik kibrot (skibidi toilet enjoyer 🚽) [brain.exe has stopped working]
 
-## 📄 License
+## License (legally required text)
 
-This project is for educational purposes as part of IF2130 - Sistem Operasi at Institut Teknologi Bandung.
+This project is for educational purposes as part of IF2130 at ITB. Please don't sue us, we're broke college students 😭
 
-## 🙏 Acknowledgments
+## Acknowledgments (shoutout section)
 
-- IF2130 Assistants (Ril thanks!!!)
-- Institut Teknologi Bandung
-- OSDev Community
-- Various OS development resources and tutorials
+- IF2130 Assistants (Ril thanks!!! y'all are real ones 💯)
+- Institut Teknologi Bandung (home sweet home)
+- StackOverflow (our lord and savior)
+- ChatGPT + Claude + Gemini (when StackOverflow wasn't enough)
+- Coffee (the real MVP)
+- Energy drinks (RIP our livers)
+- Our parents (sorry for disappointing you)
+- That one YouTube tutorial that saved our lives
 
 ---
 
 **Course**: IF2130 - Sistem Operasi  
 **Institution**: Institut Teknologi Bandung  
-**Year**: 2025
+**Year**: 2025  
+**Status**: Barely functional but we vibing 🔥

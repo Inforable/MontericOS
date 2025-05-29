@@ -196,3 +196,12 @@ int32_t process_get_info_list(struct ProcessInfo* info_buffer, uint32_t max_coun
     *actual_count = count;
     return 0;
 }
+
+char* process_get_name_by_pid(uint32_t pid) {
+    for (int i = 0; i < PROCESS_COUNT_MAX; ++i) {
+        if (_process_list[i].metadata.pid == pid) {
+            return _process_list[i].metadata.process_name;
+        }
+    }
+    return NULL;
+}

@@ -128,4 +128,6 @@ void process_exit(int exit_code);
  */
 int32_t process_get_info_list(struct ProcessInfo* info_buffer, uint32_t max_count, uint32_t* actual_count);
 
+char* process_get_name_by_pid(uint32_t pid);
+
 #endif

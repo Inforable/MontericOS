@@ -23,7 +23,7 @@ typedef struct {
 
 typedef struct {
     bool rename_mode;   // -r flag
-    bool move_mode;     // -m flag (Belum implementasi)
+    bool move_mode;     // -m flag
     bool interactive;   // -i flag
     bool verbose;       // -v flag
 } MvFlags;
@@ -81,7 +81,6 @@ int rename_entry(const char* old_name, const char* new_name, MvFlags* flags) {
     
     // Cek apakah nama baru valid dan handle konflik
     if (path_exists(new_name, &new_is_dir)) {
-        // Interactive confirmation
         if (flags->interactive) {
             fputs("mv: overwrite '", stdout);
             fputs(new_name, stdout);
@@ -116,9 +115,9 @@ int rename_entry(const char* old_name, const char* new_name, MvFlags* flags) {
             return 1;
         }
         
-        // Hapus file/folder tujuan yang sudah ada menggunakan rm function
+        // Hapus file/folder tujuan yang sudah ada menggunakan rm
         RmFlags rm_flags = mv_to_rm_flags(flags);
-        rm_flags.interactive = false;  // Sudah dikonfirmasi di atas
+        rm_flags.interactive = false;
         
         int delete_result;
         if (new_is_dir) {
@@ -138,14 +137,14 @@ int rename_entry(const char* old_name, const char* new_name, MvFlags* flags) {
     
     // Copy file/folder dari old_name ke new_name menggunakan cp function
     CpFlags cp_flags = mv_to_cp_flags(flags);
-    cp_flags.interactive = false;  // Sudah dikonfirmasi di atas jika perlu
+    cp_flags.interactive = false; 
     
     int copy_result;
     if (old_is_dir) {
-        // Untuk direktori, gunakan copy_directory_recursive
+        // Untuk direktori, menggunakan copy_directory_recursive
         copy_result = copy_directory_recursive(old_name, new_name, &cp_flags);
     } else {
-        // Untuk file biasa, gunakan copy_file
+        // Untuk file biasa, menggunakan copy_file
         copy_result = copy_file(old_name, new_name, &cp_flags);
     }
     
@@ -159,17 +158,17 @@ int rename_entry(const char* old_name, const char* new_name, MvFlags* flags) {
         return 1;
     }
     
-    // Hapus file/folder asli menggunakan rm function
+    // Hapus file/folder asli menggunakan rm
     RmFlags rm_flags = mv_to_rm_flags(flags);
-    rm_flags.interactive = false;  // Tidak perlu konfirmasi untuk hapus source
-    rm_flags.verbose = false;      // Tidak perlu verbose untuk hapus source
+    rm_flags.interactive = false;
+    rm_flags.verbose = false;
     
     int delete_result;
     if (old_is_dir) {
-        // Untuk direktori, gunakan delete_directory_recursive
+        // Untuk direktori, menggunakan delete_directory_recursive
         delete_result = delete_directory_recursive(old_name, &rm_flags);
     } else {
-        // Untuk file biasa, gunakan delete_file
+        // Untuk file biasa, menggunakan delete_file
         delete_result = delete_file(old_name, &rm_flags);
     }
     
@@ -178,7 +177,6 @@ int rename_entry(const char* old_name, const char* new_name, MvFlags* flags) {
         fputs("mv: warning: could not remove '", stderr);
         fputs(old_name, stderr);
         fputs("' after copying\n", stderr);
-        // Don't return error here, copy was successful
     }
     
     if (flags->verbose) {
@@ -196,11 +194,163 @@ int rename_entry(const char* old_name, const char* new_name, MvFlags* flags) {
     return 0;
 }
 
+// Helper function untuk moving file dan diretori ke lokasi lain
+int move_entry(const char* old_name, const char* new_path, MvFlags* flags) {
+    bool old_is_dir, new_is_dir;
+    
+    // Cek apakah file/folder source ada
+    if (!path_exists(old_name, &old_is_dir)) {
+        set_text_color(stderr, BIOS_RED);
+        fputs("mv: cannot access '", stderr);
+        fputs(old_name, stderr);
+        fputs("': No such file or directory\n", stderr);
+        return 1;
+    }
+    
+    // Cek apakah destination path ada dan cek apakah direktori
+    if (!path_exists(new_path, &new_is_dir)) {
+        set_text_color(stderr, BIOS_RED);
+        fputs("mv: cannot move to '", stderr);
+        fputs(new_path, stderr);
+        fputs("': No such directory\n", stderr);
+        return 1;
+    }
+    
+    if (!new_is_dir) {
+        set_text_color(stderr, BIOS_RED);
+        fputs("mv: target '", stderr);
+        fputs(new_path, stderr);
+        fputs("' is not a directory\n", stderr);
+        return 1;
+    }
+    
+    // Membuat path lengkap untuk destination (direktori + nama file)
+    char dest_full_path[MAX_PATH_LENGTH];
+    strcpy(dest_full_path, new_path);
+    
+    if (dest_full_path[strlen(dest_full_path)-1] != '/') {
+        strcat(dest_full_path, "/");
+    }
+    
+    // Menambahkan nama file/folder dari source
+    char* source_filename = get_filename_from_path(old_name);
+    strcat(dest_full_path, source_filename);
+    
+    // Cek apakah file dengan nama yang sama sudah ada di destinasi
+    bool dest_file_is_dir;
+    if (path_exists(dest_full_path, &dest_file_is_dir)) {
+        if (flags->interactive) {
+            fputs("mv: overwrite '", stdout);
+            fputs(dest_full_path, stdout);
+            fputs("'?", stdout);
+            if (!get_user_confirmation_mv("")) {
+                if (flags->verbose) {
+                    fputs("'", stdout);
+                    fputs(old_name, stdout);
+                    fputs("' -> '", stdout);
+                    fputs(dest_full_path, stdout);
+                    fputs("' skipped\n", stdout);
+                }
+                return 0;
+            }
+        }
+        
+        if (dest_file_is_dir && !old_is_dir) {
+            set_text_color(stderr, BIOS_RED);
+            fputs("mv: cannot overwrite directory '", stderr);
+            fputs(dest_full_path, stderr);
+            fputs("' with non-directory\n", stderr);
+            return 1;
+        }
+        
+        if (!dest_file_is_dir && old_is_dir) {
+            set_text_color(stderr, BIOS_RED);
+            fputs("mv: cannot overwrite non-directory '", stderr);
+            fputs(dest_full_path, stderr);
+            fputs("' with directory\n", stderr);
+            return 1;
+        }
+        
+        // Hapus file yang sudah ada di destination
+        RmFlags rm_flags = mv_to_rm_flags(flags);
+        rm_flags.interactive = false; 
+        
+        int delete_result;
+        if (dest_file_is_dir) {
+            delete_result = delete_directory_recursive(dest_full_path, &rm_flags);
+        } else {
+            delete_result = delete_file(dest_full_path, &rm_flags);
+        }
+        
+        if (delete_result != 0) {
+            set_text_color(stderr, BIOS_RED);
+            fputs("mv: cannot remove '", stderr);
+            fputs(dest_full_path, stderr);
+            fputs("': Permission denied\n", stderr);
+            return 1;
+        }
+    }
+    
+    // Copy file/folder ke destinasi menggunakan cp
+    CpFlags cp_flags = mv_to_cp_flags(flags);
+    cp_flags.interactive = false;
+    
+    int copy_result;
+    if (old_is_dir) {
+        copy_result = copy_directory_recursive(old_name, dest_full_path, &cp_flags);
+    } else {
+        copy_result = copy_file(old_name, dest_full_path, &cp_flags);
+    }
+    
+    if (copy_result != 0) {
+        set_text_color(stderr, BIOS_RED);
+        fputs("mv: failed to copy '", stderr);
+        fputs(old_name, stderr);
+        fputs("' to '", stderr);
+        fputs(dest_full_path, stderr);
+        fputs("'\n", stderr);
+        return 1;
+    }
+    
+    // Hapus file/folder asli menggunakan rm
+    RmFlags rm_flags = mv_to_rm_flags(flags);
+    rm_flags.interactive = false;
+    rm_flags.verbose = false;
+    
+    int delete_result;
+    if (old_is_dir) {
+        delete_result = delete_directory_recursive(old_name, &rm_flags);
+    } else {
+        delete_result = delete_file(old_name, &rm_flags);
+    }
+    
+    if (delete_result != 0) {
+        set_text_color(stderr, BIOS_YELLOW);
+        fputs("mv: warning: could not remove '", stderr);
+        fputs(old_name, stderr);
+        fputs("' after copying\n", stderr);
+    }
+    
+    if (flags->verbose) {
+        if (old_is_dir) {
+            fputs("moved directory '", stdout);
+        } else {
+            fputs("moved file '", stdout);
+        }
+        fputs(old_name, stdout);
+        fputs("' -> '", stdout);
+        fputs(dest_full_path, stdout);
+        fputs("'\n", stdout);
+    }
+    
+    return 0;
+}
+
 // Helper function untuk parsing argumen mv
 int mv_parser(int argc, char** argv, char** old_name, char** new_name, MvFlags* flags_out) {
     int arg_index = 0;
     
-    // Initialize flags to false
+    // Inisialisasi semua flags adalah false
     flags_out->rename_mode = false;
     flags_out->move_mode = false;
     flags_out->interactive = false;
@@ -220,7 +370,6 @@ int mv_parser(int argc, char** argv, char** old_name, char** new_name, MvFlags* 
             break;
         }
         
-        // Proses each flag character
         for (int j = 1; argv[arg_index][j] != '\0'; j++) {
             char current_flag = argv[arg_index][j];
             switch (current_flag) {
@@ -237,18 +386,18 @@ int mv_parser(int argc, char** argv, char** old_name, char** new_name, MvFlags* 
                     flags_out->verbose = true;
                     break;
                 default:
-                    return 1; // Unknown flag
+                    return 1; // Invalid flag
             }
         }
         arg_index++;
     }
     
     if (!flags_out->rename_mode && !flags_out->move_mode) {
-        return 5; // No mode specified
+        return -1; 
     }
     
     if (flags_out->rename_mode && flags_out->move_mode) {
-        return 6; // Both modes specified
+        return -1;
     }
     
     // Parse old name
@@ -257,7 +406,7 @@ int mv_parser(int argc, char** argv, char** old_name, char** new_name, MvFlags* 
         normalize_path(old_temp);
         arg_index++;
     } else {
-        return 3; // Missing old name
+        return -1; // Missing old name
     }
     
     // Parse new name
@@ -266,7 +415,7 @@ int mv_parser(int argc, char** argv, char** old_name, char** new_name, MvFlags* 
         normalize_path(new_temp);
         arg_index++;
     } else {
-        return 4; // Missing new name
+        return -1; // Missing new name
     }
     
     // Check for extra arguments
@@ -317,18 +466,18 @@ int cmd_mv(int argc, char** argv) {
         return parser_status;
     }
     
-    // Execute operation based on mode
     int result = 0;
     
     if (operation_flags.rename_mode) {
-        // Rename mode - menggunakan copy + delete dari cp.c dan rm.c
+        // Rename
         result = rename_entry(old_name, new_name, &operation_flags);
     } else if (operation_flags.move_mode) {
-        // Move mode - not implemented yet
+        // Move 
+        result = move_entry(old_name, new_name, &operation_flags);
+    } else {
         set_text_color(stderr, BIOS_RED);
-        fputs("mv: move mode (-m) not implemented yet\n", stderr);
-        set_text_color(stderr, BIOS_LIGHT_GRAY);
-        result = 1;
+        fputs("mv: internal error - no mode specified\n", stderr);
+        result = -1;
     }
     
     set_text_color(stderr, BIOS_LIGHT_GRAY);

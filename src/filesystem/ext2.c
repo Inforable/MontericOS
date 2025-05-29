@@ -7,7 +7,6 @@
 
 static struct EXT2Superblock superblock; // Static for superBlock
 static struct EXT2BlockGroupDescriptorTable bgdt; // Static for Block Group Descriptor Table
-// static struct BlockBuffer buf;
 
 // Signature filesystem write to boot sector
 const uint8_t fs_signature[BLOCK_SIZE] = {
@@ -25,6 +24,7 @@ char *get_entry_name(void *entry) {
     return (char *)entry + sizeof(struct EXT2DirectoryEntry);
 }
 
+// Mengembalikan pointer ke directory entry pada offset tertentu
 struct EXT2DirectoryEntry *get_directory_entry(void *ptr, uint32_t offset) {
 	return (struct EXT2DirectoryEntry *)((uint8_t *)ptr + offset);
 };
@@ -36,8 +36,7 @@ struct EXT2DirectoryEntry *get_next_directory_entry(struct EXT2DirectoryEntry *e
 
 // Menghitung panjang record directory entry (rec_len)
 uint16_t get_entry_record_len(uint8_t name_len) {
-    // EXT2 spec: rec_len is 8 (header) + name_len, rounded up to 4-byte boundary
-    return ((8 + name_len + 3) & ~3);
+    return ((8 + name_len + 3) & ~3); // rounded up to 4-byte boundary
 }
 
 // Menghitung indeks bgd
@@ -103,7 +102,7 @@ void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t paren
     sync_node(node, inode);
 }
 
-// HARUS 0-BASED INDEXING
+// Menulis inode ke disk
 void write_to_bitmap(struct BlockBuffer *bitmap, uint32_t local_block){
     uint8_t bitmap_byte = local_block / 8;
 	uint8_t data_byte = bitmap->buf[bitmap_byte];
@@ -112,14 +111,14 @@ void write_to_bitmap(struct BlockBuffer *bitmap, uint32_t local_block){
 	bitmap->buf[bitmap_byte] = data_byte;
 }
 
-// HARUS 0-BASED INDEXING
+// Menandai blok sebagai digunakan dalam bitmap
 void mark_block_free(struct BlockBuffer *bitmap, uint32_t local_block){
     uint8_t bitmap_byte = local_block / 8;
 	uint8_t bitmap_bit = local_block % 8;
 	bitmap->buf[bitmap_byte] &= ~(1 << bitmap_bit);
 }
 
-// HARUS 0-BASED INDEXING
+// Menandai inode sebagai digunakan dalam bitmap
 void mark_inode_free(struct BlockBuffer *bitmap, uint32_t local_inode){
 	uint32_t idx  = local_inode;
 	uint32_t byte = idx / 8;
@@ -128,12 +127,13 @@ void mark_inode_free(struct BlockBuffer *bitmap, uint32_t local_inode){
 	bitmap->buf[byte] &= mask;
 }
 
+// Cek apakah direktori dengan inode tertentu ada
 bool if_dir_exist(uint32_t inode){
 	if (inode > INODES_PER_GROUP*GROUPS_COUNT
     || inode == 0) return false;
 
 	uint32_t bgd_index = inode_to_bgd(inode);
-    uint32_t local_idx = inode_to_local(inode); // Ini 0-based lokal indeks
+    uint32_t local_idx = inode_to_local(inode); 
     uint32_t i_table_entry_offset = local_idx / INODES_PER_TABLE; // Offset blok dalam tabel inode grup ini
     uint32_t i_t_inode_entry = local_idx % INODES_PER_TABLE; // Indeks inode
 
@@ -165,49 +165,39 @@ uint32_t search_entries_in_block(
     struct EXT2DirectoryEntry* entry;
 
     while (byte_idx < BLOCK_SIZE) {
-        // Dapatkan pointer ke entri saat ini berdasarkan offset byte_idx dari awal buffer
+        // Mendapatkan pointer ke entri saat ini berdasarkan offset byte_idx dari awal buffer
         entry = (struct EXT2DirectoryEntry*) (data_block->buf + byte_idx);
 
-        // Jika rec_len adalah 0, itu bisa menandakan akhir dari entri yang valid
-        // atau blok yang tidak sepenuhnya terisi dan sisa byte di-nolkan.
-        // Atau jika inode 0, entri tidak digunakan.
         if (entry->rec_len == 0) {
             break; // Keluar dari loop jika tidak ada entri valid lagi
         }
 
         if (entry->inode == 0) {
-            // Ini adalah entri kosong, bisa jadi akhir dari daftar entri yang valid
-            // atau entri yang sudah dihapus. Kita bisa lewati ini.
+            // Jika inode 0, berarti entri ini tidak valid atau kosong
             byte_idx += entry->rec_len;
             continue;
         }
 
-        // Pastikan name_len dari request cocok dengan name_len dari entri
+        // Cek apakah nama entry sesuai dengan nama yang diminta
         if (entry->name_len == request->name_len) {
-            // Bandingkan nama file
-            // dan mengembalikan char* ke nama file yang sebenarnya.
             if (memcmp(request->name, get_entry_name(entry), request->name_len) == 0) {
-                // Nama cocok, sekarang periksa tipe file
+                // Jika kedua entry cocok, cek tipe entry-nya
                 if ((request->is_directory && entry->file_type == EXT2_FT_DIR) ||
                     (!request->is_directory && entry->file_type == EXT2_FT_REG_FILE)) {
-                    // Tipe file juga cocok
                     return entry->inode; // Kembalikan nomor inode
                 } else if (entry->file_type == EXT2_FT_UNKNOWN) {
                     // Nama cocok, tapi tipe file tidak diketahui
                     // Set *is_valid_file ke false 
                     // atau ke nilai spesifik yang menandakan "unknown" jika tipe bool tidak cukup.
                     // Untuk bool, false biasanya menandakan masalah atau ketidakcocokan.
-                    *is_valid_file = false; // Atau bisa juga nilai enum khusus jika bool tidak cukup
-                    return entry->inode; // Kembalikan inode, pemanggil bisa cek is_valid_file
+                    *is_valid_file = false;
+                    return entry->inode; 
                 }
-                // Jika nama cocok tapi tipe tidak cocok (dan bukan UNKNOWN), lanjutkan pencarian
             }
         }
 
         // Pindah ke entri direktori berikutnya
-        // Pastikan rec_len > 0 untuk menghindari infinite loop jika data korup
-        if (entry->rec_len < sizeof(struct EXT2DirectoryEntry)) {
-             // rec_len terlalu kecil, indikasi korupsi atau akhir yang tidak standar
+        if (entry->rec_len < sizeof(struct EXT2DirectoryEntry)) { // Hindari infinite loop
             break;
         }
         byte_idx += entry->rec_len;
@@ -284,14 +274,14 @@ uint32_t find_entry_inode(struct EXT2DriverRequest* request, bool *is_valid_file
             if (lvl2_pointers[i] == 0) {
                 continue;
             }
-            read_blocks(indirect_block_buffer_1.buf, lvl2_pointers[i], 1); // Baca blok indirect tingkat 1
+            read_blocks(indirect_block_buffer_1.buf, lvl2_pointers[i], 1); // Membaca blok indirect tingkat 1
             uint32_t *lvl1_pointers = (uint32_t *)indirect_block_buffer_1.buf;
 
             for (uint32_t j = 0; j < pointers_per_block; j++) {
                 if (lvl1_pointers[j] == 0) {
                     continue;
                 }
-                read_blocks(dir_block_buffer.buf, lvl1_pointers[j], 1); // Baca blok data
+                read_blocks(dir_block_buffer.buf, lvl1_pointers[j], 1); // Membaca blok data
                 found_inode_num = search_entries_in_block(&dir_block_buffer, request, is_valid_file);
                 if (found_inode_num != 0) {
                     return found_inode_num;
@@ -309,21 +299,21 @@ uint32_t find_entry_inode(struct EXT2DriverRequest* request, bool *is_valid_file
             if (lvl3_pointers[i] == 0) {
                 continue;
             }
-            read_blocks(indirect_block_buffer_2.buf, lvl3_pointers[i], 1); // Baca blok indirect tingkat 2
+            read_blocks(indirect_block_buffer_2.buf, lvl3_pointers[i], 1); // Membaca blok indirect tingkat 2
             uint32_t *lvl2_pointers = (uint32_t *)indirect_block_buffer_2.buf;
 
             for (uint32_t j = 0; j < pointers_per_block; j++) {
                 if (lvl2_pointers[j] == 0) {
                     continue;
                 }
-                read_blocks(indirect_block_buffer_1.buf, lvl2_pointers[j], 1); // Baca blok indirect tingkat 1
+                read_blocks(indirect_block_buffer_1.buf, lvl2_pointers[j], 1); // Membaca blok indirect tingkat 1
                 uint32_t *lvl1_pointers = (uint32_t *)indirect_block_buffer_1.buf;
 
                 for (uint32_t k = 0; k < pointers_per_block; k++) {
                     if (lvl1_pointers[k] == 0) {
                         continue;
                     }
-                    read_blocks(dir_block_buffer.buf, lvl1_pointers[k], 1); // Baca blok data
+                    read_blocks(dir_block_buffer.buf, lvl1_pointers[k], 1); // Membaca blok data
                     found_inode_num = search_entries_in_block(&dir_block_buffer, request, is_valid_file);
                     if (found_inode_num != 0) {
                         return found_inode_num;
@@ -333,7 +323,7 @@ uint32_t find_entry_inode(struct EXT2DriverRequest* request, bool *is_valid_file
         }
     }
 
-    *is_valid_file = false; // Jika sampai sini, berarti tidak ditemukan
+    *is_valid_file = false; // Tidak ditemukan
     return 0; // Tidak ditemukan
 }
 
@@ -353,10 +343,7 @@ uint8_t write_to_dir_table(
         return 1; // Parent bukan direktori
     }
     // Jika parent_inode_data.i_blocks == 0, berarti direktori kosong dan belum punya blok data.
-    // Ini kasus khusus yang perlu ditangani dengan alokasi blok pertama.
-    // Untuk sekarang, kita asumsikan direktori setidaknya punya satu blok jika i_blocks > 0,
-    // atau kita akan gagal jika i_blocks == 0 dan tidak ada logika alokasi.
-    // Untuk penyederhanaan, jika i_blocks == 0, kita anggap tidak ada ruang (perlu alokasi baru).
+    // Untuk penyederhanaan, jika i_blocks == 0, maka dianggap tidak ada ruang (perlu alokasi baru).
 
     struct BlockBuffer dir_block_buffer; // Buffer untuk R/W blok data direktori
     
@@ -374,9 +361,10 @@ uint8_t write_to_dir_table(
     uint16_t required_len_for_new_entry = get_entry_record_len(new_entry->name_len);
     const uint32_t pointers_per_block = BLOCK_SIZE / sizeof(uint32_t);
 
-    // Fungsi helper internal untuk mencoba menulis ke satu blok data
-    // Mengembalikan true jika berhasil ditulis, false jika tidak ada ruang di blok ini.
-    // block_num_on_disk adalah nomor blok absolut yang sedang diproses.
+    /*
+    Fungsi helper internal untuk mencoba menulis ke satu blok data
+    block_num_on_disk adalah nomor blok absolut yang sedang diproses.
+    */
     bool try_write_in_data_block(uint32_t block_num_on_disk) {
         read_blocks(dir_block_buffer.buf, block_num_on_disk, 1);
         uint32_t byte_idx = 0;
@@ -387,14 +375,10 @@ uint8_t write_to_dir_table(
 
             if (current_disk_entry->inode == 0 || current_disk_entry->rec_len == 0) {
                 // Jika inode 0, ini adalah entri kosong yang bisa dipakai jika rec_len cukup.
-                // Atau ini adalah akhir dari daftar entri yang valid.
-                // Jika rec_len cukup untuk new_entry, kita bisa pakai ini.
-                // Ini adalah kasus penambahan di akhir atau penggunaan entri yang sudah dihapus (jika inode=0).
                 if (current_disk_entry->rec_len == 0) { // Akhir blok atau blok kosong
                     if (BLOCK_SIZE - byte_idx >= required_len_for_new_entry) {
                          // Jika ini entri pertama (byte_idx=0) atau current_disk_entry->inode == 0
                          // dan current_disk_entry->rec_len mengindikasikan sisa blok
-                         // Ini lebih kompleks, mari fokus pada splitting dulu.
                          // Untuk sekarang, jika inode == 0 dan rec_len == 0, anggap akhir.
                          break;
                     } else {
@@ -408,17 +392,12 @@ uint8_t write_to_dir_table(
                     current_disk_entry->name_len  = new_entry->name_len;
                     current_disk_entry->file_type = new_entry->file_type;
                     // rec_len tetap sama (menggunakan seluruh ruang entri kosong ini)
-                    // atau bisa disesuaikan jika ingin membuat entri kosong lagi setelahnya.
-                    // Untuk sederhana, kita gunakan seluruhnya.
-                    // Jika ingin lebih optimal, set rec_len ke required_len_for_new_entry
-                    // dan buat entri kosong baru setelahnya jika ada sisa.
-                    // current_disk_entry->rec_len = required_len_for_new_entry; // Jika ingin optimal
-                    memset(get_entry_name(current_disk_entry), 0, 255); //kosongin dulu
+                    // Untuk penyederhanaan, gunakan seluruhnya.
+                    memset(get_entry_name(current_disk_entry), 0, 255);
                     memcpy(get_entry_name(current_disk_entry), new_entry_name, new_entry->name_len);
                     write_blocks(dir_block_buffer.buf, block_num_on_disk, 1);
                     return true; // Sukses
                 }
-
             } else { // Entri yang digunakan (inode != 0)
                  uint16_t actual_len_of_current_entry = get_entry_record_len(current_disk_entry->name_len);
                 // Cek apakah entri saat ini bisa di-split
@@ -442,8 +421,7 @@ uint8_t write_to_dir_table(
             }
             
             // Pindah ke entri berikutnya
-            // Pastikan rec_len valid untuk mencegah loop tak terbatas
-            if (current_disk_entry->rec_len < sizeof(struct EXT2DirectoryEntry) && current_disk_entry->inode != 0) {
+            if (current_disk_entry->rec_len < sizeof(struct EXT2DirectoryEntry) && current_disk_entry->inode != 0) { // Hindari infinite loop
                 return false; // Korupsi data, rec_len terlalu kecil
             }
             if (current_disk_entry->rec_len == 0 && current_disk_entry->inode != 0) { // Seharusnya tidak terjadi
@@ -452,7 +430,7 @@ uint8_t write_to_dir_table(
 
             byte_idx += current_disk_entry->rec_len;
         }
-        return false; // Tidak ada ruang di blok ini dengan metode splitting/reuse
+        return false; // Tidak ada ruang di blok
     }
 
     // 1. Iterasi Direct Blocks
@@ -538,18 +516,15 @@ static uint8_t search_and_mark_entry_deleted_in_block(
 
         // Cek apakah ini entri yang ingin dihapus (berdasarkan nomor inode)
         // dan pastikan itu bukan entri "." atau ".." yang biasanya tidak dihapus dengan cara ini.
-        // (Meskipun, validitas penghapusan "." atau ".." harusnya dicegah di level yang lebih tinggi)
         if (current_entry->inode == entry_inode_to_delete) {
 
             if (prev_entry != NULL) {
                 // Jika ada entri sebelumnya, kita bisa menggabungkan rec_len
-                // Ini opsional, tapi bisa mengurangi fragmentasi.
                 prev_entry->rec_len += current_entry->rec_len;
             }
             // Ditemukan! Kosongkan nomor inode untuk menandai sebagai tidak terpakai.
             // Nama dan field lain bisa dibiarkan, tapi inode=0 adalah penanda utama.
             current_entry->inode = 0;
-            // Untuk sekarang, kita tidak melakukan penggabungan rec_len.
             // Entri ini akan menjadi "ruang kosong" yang bisa digunakan kembali oleh write_to_dir_table.
 
             // Tulis kembali blok yang sudah dimodifikasi ke disk
@@ -559,7 +534,7 @@ static uint8_t search_and_mark_entry_deleted_in_block(
 
         prev_entry = current_entry; // Simpan entri saat ini untuk iterasi berikutnya (jika ingin menggabungkan)
         if (current_entry->rec_len < sizeof(struct EXT2DirectoryEntry) && current_entry->inode != 0) {
-            return 2; // Korupsi data, rec_len terlalu kecil
+            return 2; // rec_len terlalu kecil
         }
         byte_idx += current_entry->rec_len;
     }
@@ -794,6 +769,7 @@ int8_t update_node_directory(struct EXT2Inode *node, uint32_t block_idx_to_add) 
     return -1; // Tidak ada ruang ditemukan di semua level
 }
 
+// Membuat entri direktori baru
 struct EXT2DirectoryEntry new_entry(uint32_t inode, uint8_t name_len, uint8_t file_type){
     uint16_t rec_len = get_entry_record_len(name_len);
 	struct EXT2DirectoryEntry ret;
@@ -912,7 +888,6 @@ void create_ext2(void) {
             inode_ptr->i_size = BLOCK_SIZE;
             inode_ptr->i_blocks = 2;
             inode_ptr->i_block[0] = bgdt.table[0].bg_inode_table + INODES_TABLE_BLOCK_COUNT; // blok data root directory
-            // field lainnya sudah zero oleh memset
         }
         write_blocks(buf.buf, bgdt.table[0].bg_inode_table + j, 1);
     }
@@ -966,16 +941,15 @@ int8_t read_directory(struct EXT2DriverRequest* request) {
         return -1; // Invalid parent inode number
     }
 
-    bool entry_type_ok; // Akan diisi oleh find_entry_inode (via search_entries_in_block)
+    bool entry_type_ok;
     uint32_t entry_inode_num = find_entry_inode(request, &entry_type_ok);
 
     if (entry_inode_num == 0) {
-        return 2; // Tidak ditemukan (find_entry_inode mengembalikan 0 jika tidak ketemu)
+        return 2; // Tidak ditemukan
     }
 
     if (!entry_type_ok) {
-        // Nama ditemukan, tapi tipe tidak cocok (misalnya EXT2_FT_UNKNOWN atau tipe lain yang tidak diminta)
-        return 1; // Tipe file tidak sesuai / bukan folder seperti yang diminta
+        return 1; // Tipe entry tidak sesuai
     }
 
     // Entri ditemukan dan tipenya sesuai dengan request->is_directory
@@ -989,42 +963,41 @@ int8_t read_directory(struct EXT2DriverRequest* request) {
 
 // Read File
 int8_t read(struct EXT2DriverRequest request) {
-    // 1. Validasi parameter request dasar
+    // Validasi parameter request dasar
     if (/*!request.buf || */request.name == NULL || request.name_len == 0 || request.parent_inode == 0) {
         return -1; // Invalid request parameters
     }
 
-    // 2. Persiapkan request untuk find_entry_inode dan cari inode file
+    // Request untuk find_entry_inode dan cari inode file
     struct EXT2DriverRequest find_request_params;
     find_request_params.parent_inode = request.parent_inode;
     find_request_params.name = request.name;
     find_request_params.name_len = request.name_len;
-    find_request_params.is_directory = false; // Kita mencari file reguler
+    find_request_params.is_directory = false;
     // find_request_params.buf dan buffer_size tidak digunakan oleh find_entry_inode untuk pencarian
     find_request_params.buf = NULL; 
     find_request_params.buffer_size = 0;
 
-    bool is_type_correct_or_unknown; // Akan diisi oleh find_entry_inode
+    bool is_type_correct_or_unknown;
     uint32_t file_inode_num = find_entry_inode(&find_request_params, &is_type_correct_or_unknown);
 
     if (file_inode_num == 0) {
         return -2; // File tidak ditemukan
     }
     if (!is_type_correct_or_unknown) {
-        // Nama ditemukan, tapi tipenya bukan file reguler (mungkin direktori atau EXT2_FT_UNKNOWN)
-        return -3; // Bukan file reguler atau tipe tidak cocok
+        return -3; // Entry tidak sesuai
     }
 
-    // 3. Baca metadata inode file
+    // membaca metadata inode file
     struct EXT2Inode file_inode_data;
     read_inode(file_inode_num, &file_inode_data);
 
-    // Pastikan itu benar-benar file reguler berdasarkan i_mode nya juga
+    // Memastikan itu benar-benar file reguler berdasarkan i_mode nya juga
     if ((file_inode_data.i_mode & 0xF000) != EXT2_S_IFREG) {
         return -3; // Bukan file reguler
     }
 
-    // 4. Siapkan untuk membaca data file
+    // Membaca data file
     uint32_t bytes_copied_so_far = 0;
     // Baca hingga buffer penuh atau akhir file tercapai
     uint32_t total_bytes_to_read_from_file = file_inode_data.i_size;
@@ -1061,7 +1034,7 @@ int8_t read(struct EXT2DriverRequest request) {
         return (bytes_copied_so_far >= total_bytes_to_read_from_file);
     }
 
-    // A. Direct Blocks
+    // 1. Direct Blocks
     for (int i = 0; i < EXT2_NDIR_BLOCKS; i++) {
         if (file_inode_data.i_block[i] == 0) continue; // Blok tidak dialokasikan
         if (bytes_copied_so_far >= total_bytes_to_read_from_file) break;
@@ -1070,7 +1043,7 @@ int8_t read(struct EXT2DriverRequest request) {
         if (copy_data_from_current_block(data_block_buffer.buf)) return 0;
     }
 
-    // B. Single Indirect Block
+    // 2. Single Indirect Block
     if (bytes_copied_so_far < total_bytes_to_read_from_file && file_inode_data.i_block[EXT2_IND_BLOCK] != 0) {
         read_blocks(indirect_block_buffer_1.buf, file_inode_data.i_block[EXT2_IND_BLOCK], 1);
         uint32_t *lvl1_ptrs = (uint32_t *)indirect_block_buffer_1.buf;
@@ -1083,7 +1056,7 @@ int8_t read(struct EXT2DriverRequest request) {
         }
     }
 
-    // C. Double Indirect Block
+    // 3. Double Indirect Block
     if (bytes_copied_so_far < total_bytes_to_read_from_file && file_inode_data.i_block[EXT2_DIND_BLOCK] != 0) {
         read_blocks(indirect_block_buffer_2.buf, file_inode_data.i_block[EXT2_DIND_BLOCK], 1);
         uint32_t *lvl2_ptrs = (uint32_t *)indirect_block_buffer_2.buf;
@@ -1104,7 +1077,7 @@ int8_t read(struct EXT2DriverRequest request) {
         }
     }
 
-    // D. Triple Indirect Block
+    // 4. Triple Indirect Block
     if (bytes_copied_so_far < total_bytes_to_read_from_file && file_inode_data.i_block[EXT2_TIND_BLOCK] != 0) {
         read_blocks(indirect_block_buffer_3.buf, file_inode_data.i_block[EXT2_TIND_BLOCK], 1);
         uint32_t *lvl3_ptrs = (uint32_t *)indirect_block_buffer_3.buf;
@@ -1153,7 +1126,6 @@ int8_t write(struct EXT2DriverRequest *request) {
     // Periksa apakah parent inode adalah direktori
     // Asumsi if_dir_exist mengembalikan true jika direktori dan ada, false sebaliknya.
     // Fungsi if_dir_exist Anda sebelumnya sudah membaca inode parent.
-    // Untuk menghindari pembacaan ganda, kita bisa membaca inode parent sekali di sini.
     struct EXT2Inode parent_inode_data;
     read_inode(request->parent_inode, &parent_inode_data);
     if (((parent_inode_data.i_mode & 0xF000) != EXT2_S_IFDIR)) {
@@ -1206,15 +1178,7 @@ int8_t write(struct EXT2DriverRequest *request) {
 
         if (new_inode_content.i_blocks > 0 && request->buffer_size > 0) {
             uint32_t preferred_bgd_for_data = 0; // Default ke grup 0
-            // Logika untuk mencari prefered_bgd bisa ditempatkan di sini jika diperlukan
-            // uint32_t max_free = 0;
-            // for(uint32_t i = 0; i < GROUPS_COUNT; i++){
-            //   if(max_free < bgdt.table[i].bg_free_blocks_count){
-            //     max_free = bgdt.table[i].bg_free_blocks_count;
-            //     preferred_bgd_for_data = i;
-            //   }
-            // }
-            // Untuk sementara, kita bisa gunakan grup yang sama dengan inode, atau grup 0
+
             preferred_bgd_for_data = inode_to_bgd(new_inode_num);
             allocate_node_blocks(request->buf, &new_inode_content, preferred_bgd_for_data);
         }
@@ -1235,18 +1199,11 @@ int8_t write(struct EXT2DriverRequest *request) {
     
     write_blocks(inode_table_buffer.buf, block_in_inode_table, 1); // Tulis buffer kembali ke disk
 
-    // (Bagian sync_node(&new_inode_content, new_inode_num) sebelumnya mungkin tidak perlu
-    // jika kita sudah menulisnya langsung ke tabel inode seperti di atas.
-    // Namun, jika sync_node melakukan hal lain seperti update timestamp dari inode itu sendiri,
-    // maka bisa dipanggil. Untuk sekarang, kita asumsikan penulisan di atas sudah cukup.)
-
-
     // 8. Persiapkan entri direktori untuk ditambahkan ke parent
     struct EXT2DirectoryEntry new_dir_entry;
     // Asumsi new_entry hanya menginisialisasi header (inode, name_len, file_type, ideal rec_len)
     new_dir_entry = new_entry(new_inode_num, request->name_len, request->is_directory ? EXT2_FT_DIR : EXT2_FT_REG_FILE);
 
-    // Panggil write_to_dir_table (versi yang sudah ada di Canvas sebelumnya, yang menangani indirect block)
     // Fungsi ini memerlukan nama string secara terpisah.
     uint8_t write_to_parent_result = write_to_dir_table(request->parent_inode, &new_dir_entry, request->name);
 
@@ -1255,7 +1212,7 @@ int8_t write(struct EXT2DriverRequest *request) {
         read_inode(request->parent_inode, &parent_inode_data); // Baca ulang jika perlu
         sync_node(&parent_inode_data, request->parent_inode);
         return 0;
-    } else if (write_to_parent_result == 2) { // Kode '2' dari write_to_dir_table berarti "Tidak ada ruang"
+    } else if (write_to_parent_result == 2) { // Tidak ada ruang di blok parent
         // Alokasikan blok data baru untuk direktori parent
         uint32_t new_data_block_for_parent = allocate_block();
         if (new_data_block_for_parent == 0) {
@@ -1264,17 +1221,13 @@ int8_t write(struct EXT2DriverRequest *request) {
             return -1; 
         }
 
-        // Tambahkan blok baru ini ke peta blok parent_inode_data
-        // parent_inode_data sudah dibaca di awal dan mungkin perlu di-refresh jika ada perubahan
-        // oleh fungsi lain, tapi untuk penambahan blok, kita bisa gunakan yang sudah ada.
         if (update_node_directory(&parent_inode_data, new_data_block_for_parent) == -1) {
-            // GAGAL: Tidak bisa update peta blok parent.
-            deallocate_single_block(new_data_block_for_parent);
+            deallocate_single_block(new_data_block_for_parent); // Gagal update direktori parent
             deallocate_node(new_inode_num);
             return -1;
         }
-        // Update i_size parent jika perlu (update_node_directory mungkin sudah handle i_blocks)
-        // parent_inode_data.i_size += BLOCK_SIZE; // Jika i_size direktori adalah total alokasi
+
+        // parent_inode_data.i_size += BLOCK_SIZE;
         sync_node(&parent_inode_data, request->parent_inode); // Simpan perubahan pada parent inode
 
         // Inisialisasi blok data baru untuk parent dengan entri baru
@@ -1291,22 +1244,21 @@ int8_t write(struct EXT2DriverRequest *request) {
 
         write_blocks(new_parent_data_block_buf.buf, new_data_block_for_parent, 1);
         
-        sync_sb_bgdt(); // Mungkin sudah dihandle
+        sync_sb_bgdt();
         return 0; // Sukses
     } else {
-        // Error lain dari write_to_dir_table (misalnya parent bukan dir, dll.)
         deallocate_node(new_inode_num);
-        return -1; // Atau return kode error spesifik dari write_to_parent_result
+        return -1; // Error lainnya
     }
 }
 
 int8_t delete(struct EXT2DriverRequest request){
-	// if inode is not in range
+	// Validasi request
 	if(request.parent_inode <= 0 || request.parent_inode > INODES_PER_GROUP*GROUPS_COUNT){
 		return 3;
 	};
 
-	// check if inode is a directory
+	// cek apakah parent inode adalah direktori
 	if(!if_dir_exist(request.parent_inode)) return 3;
 
 	bool is_valid_file = true;
@@ -1410,6 +1362,7 @@ uint32_t allocate_node(void) {
     return 0; // Semua inode sudah terpakai
 }
 
+// Mengalokasikan blok kosong dengan mencari bitmap kosong
 uint32_t allocate_block(){
 	for (uint32_t bgd = 0; bgd < GROUPS_COUNT; bgd++){
 		struct BlockBuffer bitmap;
@@ -1432,6 +1385,7 @@ uint32_t allocate_block(){
 	return 0;
 };
 
+// Menghapus inode dari direktori parent
 void deallocate_node(uint32_t inode){
 	struct EXT2Inode inode_entry;
 
@@ -1454,6 +1408,7 @@ void deallocate_node(uint32_t inode){
 	bgdt.table[bgd].bg_free_inodes_count++;
 };
 
+// Menghapus blok yang dialokasikan dari inode
 void deallocate_blocks(void *loc, uint32_t blocks) {
 	uint32_t *locations = (uint32_t*) loc;
 	uint32_t last_bgd = 0;
@@ -1481,6 +1436,7 @@ void deallocate_blocks(void *loc, uint32_t blocks) {
 	}
 }
 
+// Fungsi untuk menandai blok sebagai bebas di bitmap
 uint32_t deallocate_block(uint32_t *locations, uint32_t blocks, struct BlockBuffer *bitmap, uint32_t depth, uint32_t *last_bgd, bool bgd_loaded){
 	for (uint32_t i = 0; i < blocks; i++){
 
@@ -1531,6 +1487,7 @@ void deallocate_single_block(uint32_t block_num) {
     deallocate_block(&block_num, 1, &bitmap, 0, &last_bgd, false);
 }
 
+// Alokasikan blok data untuk inode
 void allocate_node_blocks(void *ptr, struct EXT2Inode *node, uint32_t prefered_bgd){
 	uint8_t* data_ptr = (uint8_t*)ptr;
 	uint32_t n_blocks = (node->i_size + BLOCK_SIZE - 1) / BLOCK_SIZE;
@@ -1760,6 +1717,7 @@ void sync_node(struct EXT2Inode *inode, uint32_t inode_num) {
     write_blocks(temporaryBuf.buf, bgdt.table[bgd_idx].bg_inode_table + (local_idx / INODES_PER_TABLE), 1);
 }
 
+// Sinkronisasi superblock dan block group descriptor table ke disk
 void sync_sb_bgdt(void){
 	struct BlockBuffer buffer;
 	memset(&buffer, 0x0, BLOCK_SIZE);

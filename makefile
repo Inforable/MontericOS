@@ -117,7 +117,7 @@ insert-shell: inserter user-shell
 	@cd $(OUTPUT_FOLDER); ./inserter shell 2 $(DISK_NAME).bin
 
 insert-badapple:
-	@echo Inserting shell into root directory...
+	@echo Inserting badapple into root directory...
 	@cd $(OUTPUT_FOLDER); ./inserter badapple 2 $(DISK_NAME).bin
 
 clock:

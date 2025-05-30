@@ -55,9 +55,8 @@ void int_to_string(int num, char* str) {
 }
 
 int cmd_bad_apple(int argc, char **argv) {
-    uint8_t buffer[3*1024*1024];  // Buffer to read file content up to 3MB
-    // TODO : make it able to read whole file
-    int fps = 10;  // Default FPS
+    uint8_t buffer[1656144];  // file size buffer
+    int fps = 30;  // Default FPS
     
     if (argc > 0) {
         // Parse FPS from first argument
@@ -85,7 +84,7 @@ int cmd_bad_apple(int argc, char **argv) {
         .is_directory = false
     };
     
-    fputs("Bad Apple Player - Text Mode\n", stdout);
+    fputs("Bad Apple Binary Player\n", stdout);
     fputs("Press any key to start...\n", stdout);
     
     // Wait for keypress
@@ -100,60 +99,50 @@ int cmd_bad_apple(int argc, char **argv) {
         return 1;
     }
     
-    // Clear screen before starting
     syscall(SYS_CLS, 0, 0, 0);
     
-    // Create a null-terminated string from the buffer
-    buffer[request.buffer_size] = '\0';
+    // Process binary data
+    uint8_t* data_ptr = buffer;
+    uint8_t* end_ptr = buffer + request.buffer_size;
     
-    // Tokenize by newlines
-    char *line_start = (char *)buffer;
-    char *token;
-    int line_count = 0;
-    int frame_number = 0;
-    bool in_frame = false;
-    
-    while ((token = strtok(line_start, "\n")) != NULL) {
-        line_start = NULL;  // For subsequent calls
+    while (data_ptr + 2 + 250 <= end_ptr) {  // Ensure we have enough data for frame
+        // Read 2-byte frame number (little-endian)
+        uint16_t frame_number = data_ptr[0] | (data_ptr[1] << 8);
+        data_ptr += 2;
         
-        // Check if this is a frame number
-        if (token[0] >= '0' && token[0] <= '9' && !in_frame) {
-            // This is a new frame
-            frame_number = atoi(token);
-            in_frame = true;
-            line_count = 0;
-            
-            // Clear screen for the new frame
-            syscall(SYS_CLS, 0, 0, 0);
-            continue;
-        }
+        // Clear screen
+        syscall(SYS_CLS, 0, 0, 0);
         
-        if (in_frame) {
-            // Display the line
-            for (int i = 0; token[i] != '\0' && i < MAX_FRAME_LENGTH; i++) {
-                char ch = (token[i] == '0') ? '0' : ' ';  // 0xDB is block character
-                syscall(SYS_PUTCHAR, (uint32_t)ch, (token[i] == '0') ? BIOS_WHITE : BIOS_BLACK, 0);
-            }
-            
-            line_count++;
-            
-            // If we've displayed all lines for this frame
-            if (line_count >= MAX_LINES_PER_FRAME) {
-                in_frame = false;
+        // Display this frame - 80x25 pixels
+        for (int y = 0; y < 25; y++) {
+            for (int x = 0; x < 80; x++) {
+                // Calculate which byte and bit contain this pixel
+                int byte_pos = (y * 80 + x) / 8;
+                int bit_pos = (y * 80 + x) % 8;
                 
-                // Display frame number
-                char info_str[32] = "Frame: ";
-                char frame_str[10];
-                int_to_string(frame_number, frame_str);
-                strcat(info_str, frame_str);
+                // Check if bit is set (matching your Python converter)
+                bool pixel_is_set = (data_ptr[byte_pos] & (1 << bit_pos)) != 0;
                 
-                syscall(SYS_PUTSTRING, (uint32_t)info_str, strlen(info_str), BIOS_LIGHT_GREEN);
-                syscall(SYS_PUTCHAR, (uint32_t)'\n', BIOS_WHITE, 0);
-                
-                // Wait before next frame
-                delay(frame_delay);
+                // Display pixel - use block character for set bits (which were '0' in text)
+                char ch = pixel_is_set ? '0' : ' ';
+                syscall(SYS_PUTCHAR, (uint32_t)ch, pixel_is_set ? BIOS_WHITE : BIOS_BLACK, 0);
             }
         }
+
+        
+        // Move to next frame data
+        data_ptr += 250;  // Exactly 250 bytes per frame
+        
+        // Display frame number
+        char info_str[32] = "Frame: ";
+        char frame_str[10];
+        int_to_string(frame_number, frame_str);
+        strcat(info_str, frame_str);
+        
+        syscall(SYS_PUTSTRING, (uint32_t)info_str, strlen(info_str), BIOS_LIGHT_GREEN);
+        
+        // Wait before next frame
+        delay(frame_delay);
     }
     
     fputs("\nPlayback complete.\n", stdout);
